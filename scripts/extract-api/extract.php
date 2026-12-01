@@ -82,7 +82,7 @@ fwrite(STDOUT, "extractor: wrote {$referenceOut}\n");
  */
 function authErrorCodes(): array
 {
-    return ['MISSING_API_KEY', 'INVALID_API_KEY', 'ORGANIZATION_PURGED'];
+    return ['MISSING_API_KEY', 'INVALID_API_KEY', 'API_KEY_EXPIRED', 'ORGANIZATION_PURGED'];
 }
 
 /**
@@ -119,7 +119,7 @@ function renderErrorCodes(): array
         'PROJECT_REQUIRED_FOR_DOCUMENT', 'invalid_options',
         ...authErrorCodes(), ...writeGateErrorCodes(),
         'RATE_LIMIT_EXCEEDED', 'VALIDATION_ERROR', 'RENDER_BODY_TOO_LARGE',
-        'PROJECT_NOT_FOUND', 'PROJECT_NOT_IN_ENVIRONMENT', 'TEMPLATE_NOT_FOUND',
+        'PROJECT_OUT_OF_SCOPE', 'PROJECT_NOT_FOUND', 'PROJECT_NOT_IN_ENVIRONMENT', 'TEMPLATE_NOT_FOUND',
         'TEMPLATE_ERROR', 'TEMPLATE_UNSAFE', 'EMPTY_DOCUMENT', 'DOCUMENT_TOO_LARGE', 'RENDER_TIMEOUT',
         'QUOTA_EXCEEDED', 'OVERAGE_CAP_EXCEEDED', 'PUBLISH_IN_PROGRESS',
         ...serverErrorCodes(), 'invalid_response',
@@ -445,7 +445,8 @@ function apiErrorGroups(): array
     return [
         'Authentication' => [
             ['code' => 'MISSING_API_KEY', 'when' => 'No API key in the request.'],
-            ['code' => 'INVALID_API_KEY', 'when' => 'The API key is malformed or revoked.'],
+            ['code' => 'INVALID_API_KEY', 'when' => 'The API key is unknown, malformed or revoked, its environment is deleted, or its service account is disabled or deleted.'],
+            ['code' => 'API_KEY_EXPIRED', 'when' => 'The key\'s expiry has passed.'],
         ],
         'Organization state and permissions' => [
             ['code' => 'ORGANIZATION_PAYMENT_GRACE', 'when' => 'The organization is in payment grace: read-only, writes are refused.'],
@@ -453,6 +454,7 @@ function apiErrorGroups(): array
             ['code' => 'ORGANIZATION_PURGED',        'when' => 'The organization has been purged.'],
             ['code' => 'ORGANIZATION_MIGRATING',     'when' => 'The organization\'s storage is being migrated. Retryable.'],
             ['code' => 'FORBIDDEN',                  'when' => 'A document of another organization, or of another environment than the key\'s.'],
+            ['code' => 'PROJECT_OUT_OF_SCOPE',       'when' => 'The key is restricted to other projects than the one rendered.'],
             ['code' => 'ENVIRONMENT_PROTECTED',      'when' => '`documents->delete` in a protected environment without the owner or admin role.'],
             ['code' => 'THUMBNAILS_NOT_AVAILABLE',   'when' => '`documents->thumbnails` on a tier without thumbnails.'],
         ],

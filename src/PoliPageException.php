@@ -43,7 +43,11 @@ class PoliPageException extends \RuntimeException
     // return a code missing here, and `$errorCode` carries it unchanged.
     public const MISSING_API_KEY = 'MISSING_API_KEY';
     public const INVALID_API_KEY = 'INVALID_API_KEY';
+    /** 401. The key's expiry has passed. Not retried. */
+    public const API_KEY_EXPIRED = 'API_KEY_EXPIRED';
     public const FORBIDDEN = 'FORBIDDEN';
+    /** 403. The key is restricted to other projects than the one rendered. Not retried. */
+    public const PROJECT_OUT_OF_SCOPE = 'PROJECT_OUT_OF_SCOPE';
     public const ORGANIZATION_CANCELLED = 'ORGANIZATION_CANCELLED';
     public const ORGANIZATION_PURGED = 'ORGANIZATION_PURGED';
     public const ORGANIZATION_PAYMENT_GRACE = 'ORGANIZATION_PAYMENT_GRACE';

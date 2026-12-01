@@ -46,6 +46,26 @@ final class ExceptionClassifierTest extends TestCase
         self::assertTrue($exception->isAuthError());
     }
 
+    public function testApiKeyExpiredIsAnAuthenticationExceptionAndNotRetried(): void
+    {
+        $exception = ExceptionClassifier::fromStatus('API_KEY_EXPIRED', 401, 'expired', null);
+        self::assertInstanceOf(AuthenticationException::class, $exception);
+        self::assertSame('API_KEY_EXPIRED', $exception->errorCode);
+        self::assertSame(401, $exception->status);
+        self::assertTrue($exception->isAuthError());
+        self::assertFalse($exception->isRetryable());
+    }
+
+    public function testProjectOutOfScopeIsAPermissionDeniedExceptionAndNotRetried(): void
+    {
+        $exception = ExceptionClassifier::fromStatus('PROJECT_OUT_OF_SCOPE', 403, 'out of scope', null);
+        self::assertInstanceOf(PermissionDeniedException::class, $exception);
+        self::assertSame('PROJECT_OUT_OF_SCOPE', $exception->errorCode);
+        self::assertSame(403, $exception->status);
+        self::assertTrue($exception->isAuthError());
+        self::assertFalse($exception->isRetryable());
+    }
+
     public function testReturnsNotFoundExceptionFor404(): void
     {
         $exception = ExceptionClassifier::fromStatus('NOT_FOUND', 404, 'missing', null);

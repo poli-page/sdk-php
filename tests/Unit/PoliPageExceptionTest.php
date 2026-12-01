@@ -309,6 +309,8 @@ final class PoliPageExceptionTest extends TestCase
             'DOCUMENT_TOO_LARGE', 'RENDER_TIMEOUT',
             // added with the API contract
             'TEMPLATE_UNSAFE',
+            // added with the API keys redesign (contract v0.17.0)
+            'API_KEY_EXPIRED', 'PROJECT_OUT_OF_SCOPE',
         ];
         foreach ($codes as $code) {
             yield $code => [$code];
@@ -324,7 +326,7 @@ final class PoliPageExceptionTest extends TestCase
         self::assertSame($code, \constant($constant));
     }
 
-    public function testKnownApiCodesAreExactlyTheThirtyTwoOfTheContract(): void
+    public function testKnownApiCodesAreExactlyTheThirtyFourOfTheContract(): void
     {
         $sdkCodes = [
             'invalid_options', 'network_error', 'timeout', 'aborted', 'unknown_error', 'DOWNLOAD_FAILED',
@@ -342,7 +344,7 @@ final class PoliPageExceptionTest extends TestCase
         $expected = array_keys(iterator_to_array(self::knownApiCodes()));
         sort($expected);
 
-        self::assertCount(32, $expected);
+        self::assertCount(34, $expected);
         self::assertSame($expected, $apiCodes);
     }
 
