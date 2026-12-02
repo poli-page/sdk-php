@@ -14,7 +14,10 @@ permissions:
 jobs:
   test:
     name: PHP ${{ matrix.php-version }} (${{ matrix.deps }}) on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    # Runner: CI_RUNNER (an org Actions variable, scoped to the repositories that use it) names
+    # the org's self-hosted runner label; unset for this repository, GitHub-hosted. Fork and
+    # Dependabot PRs always run on GitHub-hosted runners.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && vars.CI_RUNNER || matrix.os }}
     # `id-token: write` is needed by the Codecov upload step (OIDC auth).
     # `contents: read` re-stated because declaring permissions at the job
     # level replaces — does not merge with — the workflow-level block.
