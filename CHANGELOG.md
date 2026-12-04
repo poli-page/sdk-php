@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   retried), as `PoliPageException` constants. They raise `PermissionDeniedException`,
   like `PROJECT_OUT_OF_SCOPE`.
 
+### Changed
+
+- CI pins the API contract v0.18.0.
+
 ## [0.17.0] - 2026-12-01
 
 ### Added
