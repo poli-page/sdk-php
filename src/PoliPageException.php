@@ -48,6 +48,10 @@ class PoliPageException extends \RuntimeException
     public const FORBIDDEN = 'FORBIDDEN';
     /** 403. The key is restricted to other projects than the one rendered. Not retried. */
     public const PROJECT_OUT_OF_SCOPE = 'PROJECT_OUT_OF_SCOPE';
+    /** 403. The principal's role on this restricted project is too low (the body names `requiredRole`). Not retried. */
+    public const PROJECT_ROLE_REQUIRED = 'PROJECT_ROLE_REQUIRED';
+    /** 403. Project-level access needs the Pro plan or above. Not retried. */
+    public const PROJECT_ACCESS_REQUIRES_PRO = 'PROJECT_ACCESS_REQUIRES_PRO';
     public const ORGANIZATION_CANCELLED = 'ORGANIZATION_CANCELLED';
     public const ORGANIZATION_PURGED = 'ORGANIZATION_PURGED';
     public const ORGANIZATION_PAYMENT_GRACE = 'ORGANIZATION_PAYMENT_GRACE';

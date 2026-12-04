@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Known API codes `PROJECT_ROLE_REQUIRED` and `PROJECT_ACCESS_REQUIRES_PRO` (403, not
+  retried), as `PoliPageException` constants. They raise `PermissionDeniedException`,
+  like `PROJECT_OUT_OF_SCOPE`.
+
 ## [0.17.0] - 2026-12-01
 
 ### Added

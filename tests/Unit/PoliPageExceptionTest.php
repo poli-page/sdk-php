@@ -311,6 +311,8 @@ final class PoliPageExceptionTest extends TestCase
             'TEMPLATE_UNSAFE',
             // added with the API keys redesign (contract v0.17.0)
             'API_KEY_EXPIRED', 'PROJECT_OUT_OF_SCOPE',
+            // added with project-level access (contract v0.18.0)
+            'PROJECT_ROLE_REQUIRED', 'PROJECT_ACCESS_REQUIRES_PRO',
         ];
         foreach ($codes as $code) {
             yield $code => [$code];
@@ -326,7 +328,7 @@ final class PoliPageExceptionTest extends TestCase
         self::assertSame($code, \constant($constant));
     }
 
-    public function testKnownApiCodesAreExactlyTheThirtyFourOfTheContract(): void
+    public function testKnownApiCodesAreExactlyTheThirtySixOfTheContract(): void
     {
         $sdkCodes = [
             'invalid_options', 'network_error', 'timeout', 'aborted', 'unknown_error', 'DOWNLOAD_FAILED',
@@ -344,7 +346,7 @@ final class PoliPageExceptionTest extends TestCase
         $expected = array_keys(iterator_to_array(self::knownApiCodes()));
         sort($expected);
 
-        self::assertCount(34, $expected);
+        self::assertCount(36, $expected);
         self::assertSame($expected, $apiCodes);
     }
 

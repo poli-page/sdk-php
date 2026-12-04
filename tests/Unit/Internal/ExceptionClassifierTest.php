@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PoliPage\Tests\Unit\Internal;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Exception\ApiStatusException;
 use PoliPage\Exception\AuthenticationException;
@@ -56,14 +57,25 @@ final class ExceptionClassifierTest extends TestCase
         self::assertFalse($exception->isRetryable());
     }
 
-    public function testProjectOutOfScopeIsAPermissionDeniedExceptionAndNotRetried(): void
+    #[DataProvider('projectAccessCodes')]
+    public function testProjectAccessCodeIsAPermissionDeniedExceptionAndNotRetried(string $code): void
     {
-        $exception = ExceptionClassifier::fromStatus('PROJECT_OUT_OF_SCOPE', 403, 'out of scope', null);
+        $exception = ExceptionClassifier::fromStatus($code, 403, 'denied', null);
         self::assertInstanceOf(PermissionDeniedException::class, $exception);
-        self::assertSame('PROJECT_OUT_OF_SCOPE', $exception->errorCode);
+        self::assertSame($code, $exception->errorCode);
         self::assertSame(403, $exception->status);
         self::assertTrue($exception->isAuthError());
         self::assertFalse($exception->isRetryable());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function projectAccessCodes(): iterable
+    {
+        foreach (['PROJECT_OUT_OF_SCOPE', 'PROJECT_ROLE_REQUIRED', 'PROJECT_ACCESS_REQUIRES_PRO'] as $code) {
+            yield $code => [$code];
+        }
     }
 
     public function testReturnsNotFoundExceptionFor404(): void
