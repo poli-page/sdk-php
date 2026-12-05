@@ -191,7 +191,7 @@ foreach ($verified->matches as $match) {
 
 `proof` also answers for a deleted or expired document (`proof->document->state` is `available`, `deleted` or `expired`); a document with no recorded hash gets `404 PROOF_NOT_AVAILABLE`. The SDK does not verify the signature: fetch `https://api.poli.page/.well-known/jwks.json` and check the `jws` (ES256) with a JOSE library. `verify` lists the documents of your key's organization, environment and project scope with that hash, newest first; no match is an empty list, not an error. The hash is sent as given: a value that is not 64 lowercase hex characters gets `400 VALIDATION_ERROR`.
 
-`verifyFile` reads regular files only, in chunks of 64 KiB, so a file larger than memory is fine. A missing, unreadable or non-regular path (a directory, FIFO, socket or device such as `/dev/stdin`) raises `io_error` (`Failed to read file: <path>: <reason>`, `not a regular file` for the last kind) before any request. To hash a stream, read it and pass the bytes to `verifyBytes`. `state` and the proof's `type` and `version` are open values: they come back as the API sent them.
+`verifyFile` reads regular files only, in chunks of 64 KiB, so a file larger than memory is fine. A missing, unreadable or non-regular path (a directory, FIFO, socket, device such as `/dev/stdin`, or a stream-wrapper URL such as `https://` or `php://`; only `file://` is accepted) raises `io_error` (`Failed to read file: <path>: <reason>`, `not a regular file` for the last kind) before any request. To hash a stream, read it and pass the bytes to `verifyBytes`. `state` and the proof's `type` and `version` are open values: they come back as the API sent them.
 
 ## Authentication & environments
 

@@ -259,6 +259,47 @@ final class VerifyTest extends TestCase
 
     public function testVerifyFileOfAFifoIsRefusedAtOnceNeverOpened(): void
     {
+        $fifo = $this->fifo();
+
+        $this->assertRefusedWithoutWaiting($fifo, $fifo);
+    }
+
+    public function testVerifyFileOfAStreamWrapperPathOverAFifoIsRefusedAtOnce(): void
+    {
+        $fifo = $this->fifo();
+
+        // stat() fails on a wrapper without url_stat: the path must never be opened.
+        $this->assertRefusedWithoutWaiting('compress.zlib://' . $fifo, $fifo);
+    }
+
+    public function testVerifyFileOfAUrlIsRefusedWithoutAnyRequest(): void
+    {
+        $transport = new FakeTransport();
+
+        foreach (['https://127.0.0.1:9/x.pdf', 'http://127.0.0.1:9/x.pdf', 'php://stdin', 'data://text/plain,abc'] as $path) {
+            $error = $this->failure(static fn () => (new Documents($transport))->verifyFile($path));
+
+            self::assertSame(PoliPageException::IO_ERROR, $error->errorCode);
+            self::assertSame('Failed to read file: ' . $path . ': not a regular file', $error->getMessage());
+            self::assertNull($error->status);
+            self::assertFalse($error->isRetryable());
+        }
+        self::assertSame([], $transport->postCalls);
+    }
+
+    public function testVerifyFileAcceptsAFileUrlOfARegularFile(): void
+    {
+        $path = $this->tempFile('abc');
+        $transport = new FakeTransport();
+        $transport->postResponse = ['matches' => []];
+
+        (new Documents($transport))->verifyFile('file://' . $path);
+
+        self::assertSame(self::ABC_SHA256, $transport->postCalls[0]['body']['sha256']);
+    }
+
+    private function fifo(): string
+    {
         if (DIRECTORY_SEPARATOR === '\\' || !function_exists('posix_mkfifo')) {
             self::markTestSkipped('no FIFOs here (Windows or no posix extension)');
         }
@@ -266,8 +307,16 @@ final class VerifyTest extends TestCase
         self::assertTrue(posix_mkfifo($path, 0o600));
         $this->cleanup[] = $path;
 
-        // A separate process, so that a read that waits for a writer fails
-        // the test after 5 seconds instead of blocking the whole suite.
+        return $path;
+    }
+
+    /**
+     * Runs `verifyFile($path)` in a separate process, so that a read that
+     * waits for a writer fails the test after 5 seconds instead of blocking
+     * the whole suite; expects `io_error` `not a regular file` and no request.
+     */
+    private function assertRefusedWithoutWaiting(string $path, string $fifo): void
+    {
         $code = sprintf(
             'require %s; $t = new PoliPage\Tests\Support\FakeTransport();'
             . ' try { (new PoliPage\Documents($t))->verifyFile(%s); echo json_encode(["error" => null]); }'
@@ -292,7 +341,7 @@ final class VerifyTest extends TestCase
         $hung = proc_get_status($process)['running'];
         if ($hung) {
             // Release the reader blocked in open(), then stop it.
-            $writer = fopen($path, 'w');
+            $writer = fopen($fifo, 'w');
             if ($writer !== false) {
                 fclose($writer);
             }
@@ -302,7 +351,7 @@ final class VerifyTest extends TestCase
         fclose($pipes[2]);
         proc_close($process);
 
-        self::assertFalse($hung, 'verifyFile opened the FIFO and waited for a writer');
+        self::assertFalse($hung, 'verifyFile opened the path and waited for a writer');
         self::assertSame(
             ['error' => 'io_error', 'message' => 'Failed to read file: ' . $path . ': not a regular file', 'posts' => 0],
             json_decode($output, true),

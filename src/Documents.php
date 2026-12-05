@@ -215,12 +215,21 @@ final class Documents
             E_WARNING | E_NOTICE | E_USER_WARNING | E_USER_NOTICE,
         );
         try {
+            // A stream-wrapper path (`https://`, `compress.zlib://`, `php://`...)
+            // is not a file on disk: stat() fails on a wrapper without
+            // url_stat, and opening it could block or reach the network.
+            // Only `file://` is a plain path.
+            if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $path) === 1 && stripos($path, 'file://') !== 0) {
+                throw self::readError($path, new \RuntimeException('not a regular file'));
+            }
             clearstatcache(true, $path);
             try {
                 $stat = stat($path);
             } catch (\ErrorException $e) {
-                // stat() names no reason: the open that follows does (and
-                // cannot block, since stat() found nothing at the path).
+                // stat() names no reason: the open that follows does. The path
+                // is a plain filesystem path here (wrappers were refused above)
+                // and stat() found nothing at it, so the open fails the same way
+                // and cannot wait for a writer.
                 try {
                     $probe = fopen($path, 'rb');
                     if ($probe !== false) {
@@ -231,7 +240,12 @@ final class Documents
                 }
                 throw self::readError($path, $e);
             }
-            if ($stat === false || ($stat['mode'] & 0o170000) !== 0o100000) {
+            if ($stat === false) {
+                // Unreachable with the error handler (a failed stat() throws above);
+                // it narrows the type for static analysis.
+                throw self::readError($path, new \RuntimeException('cannot stat the file'));
+            }
+            if (($stat['mode'] & 0o170000) !== 0o100000) {
                 throw self::readError($path, new \RuntimeException('not a regular file'));
             }
 
