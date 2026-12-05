@@ -207,6 +207,28 @@ function methodTargets(): array
             ],
         ],
         [
+            'slug' => 'documents-proof',
+            'displayName' => 'documents->proof',
+            'class' => \PoliPage\Documents::class,
+            'method' => 'proof',
+            'example' => 'documents-proof.php',
+            'errorCodes' => [
+                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'PROOF_NOT_AVAILABLE',
+                'PROOF_SIGNING_UNAVAILABLE', ...serverErrorCodes(), 'invalid_response',
+            ],
+        ],
+        [
+            'slug' => 'documents-verify',
+            'displayName' => 'documents->verify',
+            'class' => \PoliPage\Documents::class,
+            'method' => 'verify',
+            'example' => 'documents-verify.php',
+            'errorCodes' => [
+                ...authErrorCodes(), ...writeGateErrorCodes(), 'FORBIDDEN', 'VALIDATION_ERROR', ...serverErrorCodes(),
+                'invalid_response', 'io_error',
+            ],
+        ],
+        [
             'slug' => 'documents-delete',
             'displayName' => 'documents->delete',
             'class' => \PoliPage\Documents::class,
@@ -376,6 +398,12 @@ function buildTypesPage(): string
         \PoliPage\DocumentPreviewResult::class,
         \PoliPage\Thumbnail::class,
         \PoliPage\ThumbnailOptions::class,
+        \PoliPage\DocumentProofResult::class,
+        \PoliPage\DocumentProof::class,
+        \PoliPage\DocumentProofDocument::class,
+        \PoliPage\DocumentProofHashes::class,
+        \PoliPage\VerifyResult::class,
+        \PoliPage\IntegrityMatch::class,
         \PoliPage\RenderMetadata::class,
         \PoliPage\Events\RetryEvent::class,
     ];
@@ -428,7 +456,7 @@ function sdkInternalErrors(): array
         ['code' => 'unknown_error',   'when' => 'A catch-all for unexpected failures.'],
         ['code' => 'DOWNLOAD_FAILED', 'when' => 'The presigned PDF download failed: `Failed to download PDF: HTTP <status>` with the storage `status`; `Failed to download PDF: timeout` without one when it outlasted `timeout` (the whole download, or for `render->pdfStream()` the wait for the first byte or a gap between two chunks); `Failed to download PDF: network error` without one otherwise (no answer, or a connection dropped mid-body). Never retryable, whatever the storage status.'],
         ['code' => 'invalid_response', 'when' => 'A 2xx answer whose body is not JSON, from a method that expects JSON (`Invalid response: HTTP <status> body is not JSON`, the real 2xx as `status`). Raised as `InvalidResponseException`; `toPayload()` answers 502 for it. Not retryable.'],
-        ['code' => 'io_error',        'when' => '`renderToFile()` could not write the file (`Failed to write PDF: <path>: <reason>`, no status, PHP\'s error as `getPrevious()`), or the target is not a regular file or not writable (refused before any API call); the target file is left untouched. Not retryable.'],
+        ['code' => 'io_error',        'when' => '`renderToFile()` could not write the file (`Failed to write PDF: <path>: <reason>`, no status, PHP\'s error as `getPrevious()`), or the target is not a regular file or not writable (refused before any API call); the target file is left untouched. Or `documents->verifyFile()` could not read its input (`Failed to read file: <path>: <reason>`, `not a regular file` for a directory, FIFO, socket or device; no request is sent). Not retryable.'],
         ['code' => 'INTERNAL_ERROR',  'when' => 'The API answered 5xx, its error body was not JSON or could not be read (`HTTP <status>`, real status kept), or its response had an unexpected shape. Retryable on 5xx and 429.'],
     ];
 }
@@ -459,6 +487,7 @@ function apiErrorGroups(): array
             ['code' => 'PROJECT_ACCESS_REQUIRES_PRO', 'when' => 'Project-level access needs the Pro plan or above.'],
             ['code' => 'ENVIRONMENT_PROTECTED',      'when' => '`documents->delete` in a protected environment without the owner or admin role.'],
             ['code' => 'THUMBNAILS_NOT_AVAILABLE',   'when' => '`documents->thumbnails` on a tier without thumbnails.'],
+            ['code' => 'PROOF_NOT_AVAILABLE',        'when' => '`documents->proof` on a document with no recorded hash (404). Not retryable.'],
         ],
         'Not found' => [
             ['code' => 'NOT_FOUND',                  'when' => 'Generic not found, e.g. an unknown route.'],
@@ -489,6 +518,7 @@ function apiErrorGroups(): array
             ['code' => 'STORAGE_ACCESS_DENIED', 'when' => 'The organization\'s own storage bucket refuses access (502). Not retryable: restore the bucket role, then call again.'],
             ['code' => 'PUBLISH_IN_PROGRESS',   'when' => 'The project is being published into this environment; honours `Retry-After`. Retryable.'],
             ['code' => 'RENDER_TIMEOUT',        'when' => 'The engine\'s time budget expired. Retryable.'],
+            ['code' => 'PROOF_SIGNING_UNAVAILABLE', 'when' => '`documents->proof` could not sign the proof right now (503). Retryable.'],
         ],
     ];
 }

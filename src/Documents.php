@@ -126,6 +126,158 @@ final class Documents
         $this->transport->delete(self::pathFor($id), null);
     }
 
+    /**
+     * Retrieve the proof of a stored document's generation: the proof
+     * payload and the same payload signed by Poli Page as a compact JWS
+     * (ES256). Unlike the other documents methods it also answers for a
+     * deleted or expired document: `proof->document->state` says which.
+     *
+     * The SDK does not verify the signature: fetch
+     * `GET /.well-known/jwks.json` and use a JOSE library to do so.
+     *
+     * Spec §7.7. GET /v1/documents/:id/proof.
+     *
+     * @throws Exception\NotFoundException on 404 DOCUMENT_NOT_FOUND, or 404 PROOF_NOT_AVAILABLE
+     *                                     (the document has no recorded hash)
+     * @throws PoliPageException           see {@see get} for the other failure modes;
+     *                                     503 PROOF_SIGNING_UNAVAILABLE is retried like any 5xx
+     */
+    public function proof(string $id): DocumentProofResult
+    {
+        $raw = $this->transport->get(sprintf(Constants::PATH_DOCUMENT_PROOF, rawurlencode($id)), null);
+
+        return DocumentProofResult::fromWire($raw);
+    }
+
+    /**
+     * Find the stored documents whose PDF has this SHA-256: the documents of
+     * the key's organization, environment and project scope, newest first.
+     * No match is an empty list, never an error.
+     *
+     * The hash is sent as given: a value that is not 64 lowercase hex
+     * characters gets the API's `400 VALIDATION_ERROR`.
+     *
+     * Spec §7.8. POST /v1/integrity/verify.
+     *
+     * @throws PoliPageException see {@see get} for the failure modes
+     */
+    public function verify(string $sha256): VerifyResult
+    {
+        $raw = $this->transport->post(Constants::PATH_INTEGRITY_VERIFY, ['sha256' => $sha256], null, null);
+
+        return VerifyResult::fromWire($raw);
+    }
+
+    /**
+     * Hash `$bytes` with SHA-256, here, and call {@see verify}. The PDF is
+     * never uploaded.
+     *
+     * @throws PoliPageException see {@see get} for the failure modes
+     */
+    public function verifyBytes(string $bytes): VerifyResult
+    {
+        return $this->verify(hash('sha256', $bytes));
+    }
+
+    /**
+     * Hash the file at `$path` with SHA-256, here, and call {@see verify}.
+     * The file is read as a stream in chunks, never whole into memory, and
+     * never uploaded.
+     *
+     * Only a regular file is read. The path's attributes are checked first
+     * (following symbolic links), without opening it, so a directory, a
+     * FIFO, a socket or a device such as `/dev/stdin` is refused at once
+     * instead of blocking on a writer that never comes. To hash a stream,
+     * read it and pass the bytes to {@see verifyBytes}.
+     *
+     * @throws PoliPageException with code IO_ERROR (`io_error`) when the file cannot be read:
+     *                           missing, not a regular file, unreadable. No status, the message
+     *                           `Failed to read file: <path>: <reason>` (`$path` as passed, the
+     *                           system's own reason, or `not a regular file`), PHP's error as
+     *                           `getPrevious()`. Never retried, and no request is sent
+     * @throws PoliPageException see {@see get} for the failure modes of the request
+     */
+    public function verifyFile(string $path): VerifyResult
+    {
+        return $this->verify(self::sha256OfFile($path));
+    }
+
+    /**
+     * @throws PoliPageException with code IO_ERROR
+     */
+    private static function sha256OfFile(string $path): string
+    {
+        $handle = null;
+        set_error_handler(
+            static function (int $severity, string $message): never {
+                throw new \ErrorException($message, 0, $severity);
+            },
+            E_WARNING | E_NOTICE | E_USER_WARNING | E_USER_NOTICE,
+        );
+        try {
+            clearstatcache(true, $path);
+            try {
+                $stat = stat($path);
+            } catch (\ErrorException $e) {
+                // stat() names no reason: the open that follows does (and
+                // cannot block, since stat() found nothing at the path).
+                try {
+                    $probe = fopen($path, 'rb');
+                    if ($probe !== false) {
+                        fclose($probe);
+                    }
+                } catch (\ErrorException $open) {
+                    throw self::readError($path, $open);
+                }
+                throw self::readError($path, $e);
+            }
+            if ($stat === false || ($stat['mode'] & 0o170000) !== 0o100000) {
+                throw self::readError($path, new \RuntimeException('not a regular file'));
+            }
+
+            $handle = fopen($path, 'rb');
+            if ($handle === false) {
+                throw self::readError($path, new \RuntimeException('cannot open the file'));
+            }
+            $context = hash_init('sha256');
+            while (!feof($handle)) {
+                // At most one chunk at a time: a file larger than memory is fine.
+                $read = hash_update_stream($context, $handle, Constants::VERIFY_FILE_CHUNK_BYTES);
+                // No byte and no end: the read failed, do not spin on it.
+                if ($read === 0 && !feof($handle)) {
+                    throw self::readError($path, new \RuntimeException('read failed'));
+                }
+            }
+
+            return hash_final($context);
+        } catch (\ErrorException $e) {
+            throw self::readError($path, $e);
+        } finally {
+            if (is_resource($handle)) {
+                fclose($handle);
+            }
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * The `io_error` for `$path`. Its reason is the system's text from
+     * `$previous`: a PHP warning (`fopen(/a): Failed to open stream:
+     * Permission denied`) without the function and its arguments.
+     */
+    private static function readError(string $path, \Throwable $previous): PoliPageException
+    {
+        $reason = preg_replace('/^\w+\(.*\): (Failed to open stream: )?/s', '', $previous->getMessage());
+
+        return new PoliPageException(
+            str_replace('{reason}', $path . ': ' . ($reason ?? $previous->getMessage()), Constants::MESSAGE_IO_READ_ERROR),
+            PoliPageException::IO_ERROR,
+            null,
+            null,
+            $previous,
+        );
+    }
+
     private static function pathFor(string $id): string
     {
         return sprintf(Constants::PATH_DOCUMENT, rawurlencode($id));

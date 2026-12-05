@@ -45,6 +45,7 @@ final class Constants
     public const MESSAGE_DOWNLOAD_FAILED_TIMEOUT = 'Failed to download PDF: timeout';
     public const MESSAGE_INVALID_RESPONSE = 'Invalid response: HTTP {status} body is not JSON';
     public const MESSAGE_IO_ERROR = 'Failed to write PDF: {reason}';
+    public const MESSAGE_IO_READ_ERROR = 'Failed to read file: {reason}';
     public const MESSAGE_PROJECT_REQUIRED = 'project is required';
 
     public const USER_AGENT_PREFIX = 'poli-page-sdk-php/';
@@ -55,6 +56,11 @@ final class Constants
     public const PATH_DOCUMENT = '/v1/documents/%s';
     public const PATH_DOCUMENT_PREVIEW = '/v1/documents/%s/preview';
     public const PATH_DOCUMENT_THUMBNAILS = '/v1/documents/%s/thumbnails';
+    public const PATH_DOCUMENT_PROOF = '/v1/documents/%s/proof';
+    public const PATH_INTEGRITY_VERIFY = '/v1/integrity/verify';
+
+    /** Bytes read per step when `verifyFile()` hashes a file. */
+    public const VERIFY_FILE_CHUNK_BYTES = 65536;
 
     public const HEADER_REQUEST_ID = 'x-request-id';
     public const HEADER_RETRY_AFTER = 'retry-after';

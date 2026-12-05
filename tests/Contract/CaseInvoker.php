@@ -7,8 +7,10 @@ namespace PoliPage\Tests\Contract;
 use GuzzleHttp\Client as GuzzleClient;
 use PoliPage\DocumentDescriptor;
 use PoliPage\DocumentPreviewResult;
+use PoliPage\DocumentProofResult;
 use PoliPage\Events\RequestEvent;
 use PoliPage\Events\RetryEvent;
+use PoliPage\IntegrityMatch;
 use PoliPage\Orientation;
 use PoliPage\PageFormat;
 use PoliPage\PoliPage;
@@ -17,6 +19,7 @@ use PoliPage\RenderInput;
 use PoliPage\RenderMetadata;
 use PoliPage\Thumbnail;
 use PoliPage\ThumbnailOptions;
+use PoliPage\VerifyResult;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\StreamInterface;
 use Symfony\Component\HttpClient\Psr18Client;
@@ -149,6 +152,8 @@ final class CaseInvoker
             'documents.thumbnails' => self::thumbnails(
                 $client->documents->thumbnails($this->stringArg($args, 0), $this->thumbnailOptions($args)),
             ),
+            'documents.proof' => self::proof($client->documents->proof($this->stringArg($args, 0))),
+            'documents.verify' => self::verified($client->documents->verify($this->stringArg($args, 0))),
             'documents.delete' => self::deleted($client, $this->stringArg($args, 0)),
             default => throw new ContractException('Unknown SDK method in the contract: ' . $this->case->method),
         };
@@ -324,6 +329,7 @@ final class CaseInvoker
             'locale' => $d->locale,
             'pageCount' => $d->pageCount,
             'sizeBytes' => $d->sizeBytes,
+            'sha256' => $d->sha256,
             'createdAt' => $d->createdAt,
             'metadata' => $d->metadata->toArray(),
             'presignedPdfUrl' => $d->presignedPdfUrl,
@@ -357,6 +363,64 @@ final class CaseInvoker
             'contentType' => $t->contentType,
             'data' => $t->data,
         ], $thumbnails);
+    }
+
+    /**
+     * N-PROOF: `{ proof, jws }` with the §7.7 fields only, under their wire names.
+     *
+     * @return array<string, mixed>
+     */
+    private static function proof(DocumentProofResult $result): array
+    {
+        $proof = $result->proof;
+        $document = $proof->document;
+        $hashes = $proof->hashes;
+
+        return [
+            'proof' => [
+                'iss' => $proof->iss,
+                'iat' => $proof->iat,
+                'type' => $proof->type,
+                'version' => $proof->version,
+                'document' => [
+                    'id' => $document->id,
+                    'organizationId' => $document->organizationId,
+                    'projectId' => $document->projectId,
+                    'projectSlug' => $document->projectSlug,
+                    'templateSlug' => $document->templateSlug,
+                    'environment' => $document->environment,
+                    'createdAt' => $document->createdAt,
+                    'pageCount' => $document->pageCount,
+                    'sizeBytes' => $document->sizeBytes,
+                    'format' => $document->format,
+                    'state' => $document->state,
+                ],
+                'hashes' => [
+                    'pdfSha256' => $hashes->pdfSha256,
+                    'dataSha256' => $hashes->dataSha256,
+                    'bundleHash' => $hashes->bundleHash,
+                ],
+                'engineVersion' => $proof->engineVersion,
+            ],
+            'jws' => $result->jws,
+        ];
+    }
+
+    /**
+     * N-VERIFY: `{ matches }`, each match with the §7.8 fields only.
+     *
+     * @return array{matches: list<array<string, string|null>>}
+     */
+    private static function verified(VerifyResult $result): array
+    {
+        return ['matches' => array_map(static fn (IntegrityMatch $m): array => [
+            'documentId' => $m->documentId,
+            'projectSlug' => $m->projectSlug,
+            'templateSlug' => $m->templateSlug,
+            'environment' => $m->environment,
+            'createdAt' => $m->createdAt,
+            'state' => $m->state,
+        ], $result->matches)];
     }
 
     /**
