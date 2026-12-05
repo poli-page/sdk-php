@@ -7,15 +7,11 @@ namespace PoliPage\Tests\Unit\Documents;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Documents;
-use PoliPage\IntegrityMatch;
 use PoliPage\PoliPageException;
 use PoliPage\Tests\Support\DocumentWire;
 use PoliPage\Tests\Support\FakeTransport;
-use PoliPage\VerifyResult;
 
 #[CoversClass(Documents::class)]
-#[CoversClass(VerifyResult::class)]
-#[CoversClass(IntegrityMatch::class)]
 final class VerifyTest extends TestCase
 {
     private const ABC_SHA256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
@@ -325,15 +321,18 @@ final class VerifyTest extends TestCase
             var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true),
             var_export($path, true),
         );
-        $process = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        // Notices go to stderr, so that stdout carries only the JSON result.
+        $process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
-        stream_set_blocking($pipes[1], false);
+        $stdout = self::pipe($pipes, 1);
+        $stderr = self::pipe($pipes, 2);
+        stream_set_blocking($stdout, false);
         $output = '';
         $deadline = microtime(true) + 5.0;
         while (microtime(true) < $deadline) {
-            $output .= (string) stream_get_contents($pipes[1]);
+            $output .= (string) stream_get_contents($stdout);
             if (!proc_get_status($process)['running']) {
-                $output .= (string) stream_get_contents($pipes[1]);
+                $output .= (string) stream_get_contents($stdout);
                 break;
             }
             usleep(20_000);
@@ -347,8 +346,8 @@ final class VerifyTest extends TestCase
             }
             proc_terminate($process, 9);
         }
-        fclose($pipes[1]);
-        fclose($pipes[2]);
+        fclose($stdout);
+        fclose($stderr);
         proc_close($process);
 
         self::assertFalse($hung, 'verifyFile opened the path and waited for a writer');
@@ -356,6 +355,22 @@ final class VerifyTest extends TestCase
             ['error' => 'io_error', 'message' => 'Failed to read file: ' . $path . ': not a regular file', 'posts' => 0],
             json_decode($output, true),
         );
+    }
+
+    /**
+     * Pipe `$index` of a `proc_open()`. `$pipes` is `mixed` on purpose: the
+     * oldest PHPStan the CI runs types it as `mixed`, the newest as an array.
+     *
+     * @return resource
+     */
+    private static function pipe(mixed $pipes, int $index)
+    {
+        $pipe = is_array($pipes) ? ($pipes[$index] ?? null) : null;
+        if (!is_resource($pipe)) {
+            self::fail('the child PHP process has no pipe ' . $index);
+        }
+
+        return $pipe;
     }
 
     private function tempFile(string $contents): string

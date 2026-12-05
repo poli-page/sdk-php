@@ -8,7 +8,6 @@ use Http\Mock\Client as MockClient;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use PoliPage\DocumentProofResult;
 use PoliPage\Documents;
 use PoliPage\Exception\InvalidResponseException;
 use PoliPage\Exception\NotFoundException;
@@ -18,7 +17,6 @@ use PoliPage\Tests\Support\DocumentWire;
 use PoliPage\Tests\Support\FakeTransport;
 
 #[CoversClass(Documents::class)]
-#[CoversClass(DocumentProofResult::class)]
 final class ProofTest extends TestCase
 {
     public function testGetsTheProofByIdAndReturnsEveryField(): void

@@ -254,14 +254,15 @@ final class Documents
                 throw self::readError($path, new \RuntimeException('cannot open the file'));
             }
             $context = hash_init('sha256');
-            while (!feof($handle)) {
+            do {
                 // At most one chunk at a time: a file larger than memory is fine.
                 $read = hash_update_stream($context, $handle, Constants::VERIFY_FILE_CHUNK_BYTES);
+                $atEnd = feof($handle);
                 // No byte and no end: the read failed, do not spin on it.
-                if ($read === 0 && !feof($handle)) {
+                if ($read === 0 && !$atEnd) {
                     throw self::readError($path, new \RuntimeException('read failed'));
                 }
-            }
+            } while (!$atEnd);
 
             return hash_final($context);
         } catch (\ErrorException $e) {
