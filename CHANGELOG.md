@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-05
+
 ### Added
 
 - Document integrity proof. `DocumentDescriptor::$sha256`, the SHA-256 of the PDF
@@ -25,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- CI pins the API contract v0.19.0-dev.2 (the document integrity proof).
+- CI pins the API contract v0.19.0 (the document integrity proof).
 
 ## [0.18.0] - 2026-12-04
 
@@ -503,7 +505,8 @@ breaking changes may still land before 1.0.0.
   macOS and Windows for 8.5. `composer validate --strict`,
   `composer audit`, lint, static analysis, and unit tests all gated.
 
-[Unreleased]: https://github.com/poli-page/sdk-php/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/poli-page/sdk-php/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/poli-page/sdk-php/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/poli-page/sdk-php/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/poli-page/sdk-php/compare/v0.15.0...v0.17.0
 [0.15.0]: https://github.com/poli-page/sdk-php/compare/v0.13.1...v0.15.0
