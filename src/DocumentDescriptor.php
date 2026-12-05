@@ -12,6 +12,10 @@ use PoliPage\Internal\Transport;
  * template ids, etc.) map to `?string`; metadata is always non-null (the
  * server echoes `{}` when the caller omits it).
  *
+ * `sha256` is the SHA-256 of the PDF (64 lowercase hex characters), or
+ * `null` when the API did not send one (an API older than 0.19, or a
+ * document with no recorded hash).
+ *
  * `environment` is the name of the environment the rendering key belongs
  * to (`sandbox`, `live`, or any environment the organization created, such
  * as `staging`), returned verbatim.
@@ -41,6 +45,7 @@ final readonly class DocumentDescriptor
         public ?string $locale,
         public int $pageCount,
         public int $sizeBytes,
+        public ?string $sha256,
         public string $createdAt,
         public RenderMetadata $metadata,
         public string $presignedPdfUrl,
@@ -97,6 +102,7 @@ final readonly class DocumentDescriptor
             locale: self::nullableStringField($raw, 'locale'),
             pageCount: self::intField($raw, 'pageCount'),
             sizeBytes: self::intField($raw, 'sizeBytes'),
+            sha256: self::nullableStringField($raw, 'sha256'),
             createdAt: self::stringField($raw, 'createdAt'),
             metadata: new RenderMetadata(self::metadataField($raw)),
             presignedPdfUrl: self::stringField($raw, 'presignedPdfUrl'),

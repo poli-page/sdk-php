@@ -70,6 +70,37 @@ final class DocumentDescriptorTest extends TestCase
         self::assertSame('staging', $descriptor->environment);
     }
 
+    public function testFromWireReadsSha256(): void
+    {
+        $payload = self::wirePayload();
+        $payload['sha256'] = str_repeat('c', 64);
+
+        $descriptor = DocumentDescriptor::fromWire($payload, new FakeTransport());
+
+        self::assertSame(str_repeat('c', 64), $descriptor->sha256);
+    }
+
+    public function testFromWireReadsANullSha256(): void
+    {
+        $payload = self::wirePayload();
+        $payload['sha256'] = null;
+
+        $descriptor = DocumentDescriptor::fromWire($payload, new FakeTransport());
+
+        self::assertNull($descriptor->sha256);
+    }
+
+    public function testFromWireReadsADescriptorWithoutTheSha256KeyAsNull(): void
+    {
+        // An API older than 0.19 does not send the key at all.
+        $payload = self::wirePayload();
+        self::assertArrayNotHasKey('sha256', $payload);
+
+        $descriptor = DocumentDescriptor::fromWire($payload, new FakeTransport());
+
+        self::assertNull($descriptor->sha256);
+    }
+
     public function testHasNoVersionField(): void
     {
         self::assertFalse(property_exists(DocumentDescriptor::class, 'version'));

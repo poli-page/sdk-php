@@ -42,7 +42,7 @@ final class ContractTest extends TestCase
     /** The normalization ids this test applies; each must be listed in the contract's policy. */
     private const NORMALIZATIONS_USED = [
         'N-STATUS-NULL', 'N-REQID-NULL', 'N-BYTES', 'N-DELETE-NULL', 'N-THUMBS-ARRAY',
-        'N-PREVIEW', 'N-DESCRIPTOR', 'N-DURATION-MS',
+        'N-PREVIEW', 'N-DESCRIPTOR', 'N-DURATION-MS', 'N-PROOF', 'N-VERIFY',
     ];
 
     private const UUID_V4 = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/';
@@ -137,6 +137,8 @@ final class ContractTest extends TestCase
             $policy[$code] = $errors[$code]['message'] ?? null;
         }
         self::assertSame($policy, $messages);
+        // verifyFile() reads a file: its io_error has a message of its own.
+        self::assertSame($errors['io_error']['readMessage'] ?? null, Constants::MESSAGE_IO_READ_ERROR);
         self::assertSame($contract->downloadNetworkMessage(), Constants::MESSAGE_DOWNLOAD_FAILED_NETWORK);
         self::assertSame($contract->downloadTimeoutMessage(), Constants::MESSAGE_DOWNLOAD_FAILED_TIMEOUT);
 

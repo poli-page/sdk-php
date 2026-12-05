@@ -36,7 +36,10 @@ class PoliPageException extends \RuntimeException
     public const INTERNAL_ERROR = 'INTERNAL_ERROR';
     /** A 2xx answer whose body is not JSON, from a method that expects JSON. `$status` is that 2xx. Not retried. */
     public const INVALID_RESPONSE = 'invalid_response';
-    /** `renderToFile()` could not write the file. No `$status`; the PHP error is `getPrevious()`. Not retried. */
+    /**
+     * `renderToFile()` could not write the file, or `documents->verifyFile()` could not
+     * read it. No `$status`; the PHP error is `getPrevious()`. Not retried.
+     */
     public const IO_ERROR = 'io_error';
 
     // Known API codes — passed through verbatim. The set is open: the API may
@@ -57,6 +60,10 @@ class PoliPageException extends \RuntimeException
     public const ORGANIZATION_PAYMENT_GRACE = 'ORGANIZATION_PAYMENT_GRACE';
     public const ENVIRONMENT_PROTECTED = 'ENVIRONMENT_PROTECTED';
     public const THUMBNAILS_NOT_AVAILABLE = 'THUMBNAILS_NOT_AVAILABLE';
+    /** 404. The document has no recorded hash, so there is no proof to give. Not retried. */
+    public const PROOF_NOT_AVAILABLE = 'PROOF_NOT_AVAILABLE';
+    /** 503. The proof could not be signed right now. Retried like any 5xx. */
+    public const PROOF_SIGNING_UNAVAILABLE = 'PROOF_SIGNING_UNAVAILABLE';
     public const NOT_FOUND = 'NOT_FOUND';
     public const PROJECT_NOT_FOUND = 'PROJECT_NOT_FOUND';
     public const PROJECT_NOT_IN_ENVIRONMENT = 'PROJECT_NOT_IN_ENVIRONMENT';

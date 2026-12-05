@@ -173,6 +173,26 @@ $client->documents->delete($doc->documentId);
 
 The presigned URL has a 15-minute TTL. If `downloadPdf()` fails with `errorCode: 'DOWNLOAD_FAILED'` (HTTP 403 from S3), call `documents->get($id)` to refresh and retry.
 
+## Document integrity
+
+Every stored document records the SHA-256 of its PDF: `$doc->sha256` on the descriptor (`null` when the API sent none). To show that a PDF is the one Poli Page generated, or to find where it came from:
+
+```php
+// The proof of a document's generation, and the same payload signed by Poli Page.
+$result = $client->documents->proof($doc->documentId);
+// $result->proof->hashes->pdfSha256, $result->proof->document->state, ..., $result->jws
+
+// Which stored documents have this PDF? Hashed here; the PDF is never uploaded.
+$verified = $client->documents->verifyFile('invoice.pdf');   // or verifyBytes($pdfBytes), verify($sha256)
+foreach ($verified->matches as $match) {
+    echo $match->documentId, ' ', $match->state, "\n";
+}
+```
+
+`proof` also answers for a deleted or expired document (`proof->document->state` is `available`, `deleted` or `expired`); a document with no recorded hash gets `404 PROOF_NOT_AVAILABLE`. The SDK does not verify the signature: fetch `https://api.poli.page/.well-known/jwks.json` and check the `jws` (ES256) with a JOSE library. `verify` lists the documents of your key's organization, environment and project scope with that hash, newest first; no match is an empty list, not an error. The hash is sent as given: a value that is not 64 lowercase hex characters gets `400 VALIDATION_ERROR`.
+
+`verifyFile` reads regular files only, in chunks of 64 KiB, so a file larger than memory is fine. A missing, unreadable or non-regular path (a directory, FIFO, socket, device such as `/dev/stdin`, or a stream-wrapper URL such as `https://` or `php://`; only `file://` is accepted) raises `io_error` (`Failed to read file: <path>: <reason>`, `not a regular file` for the last kind) before any request. To hash a stream, read it and pass the bytes to `verifyBytes`. `state` and the proof's `type` and `version` are open values: they come back as the API sent them.
+
 ## Authentication & environments
 
 An API key belongs to exactly one environment of your organization, and every render uses the project's copy published in that environment. A key is `pp_{env}_{32 lowercase hex}`, where `{env}` is the environment's name; the full key matches:
@@ -201,6 +221,10 @@ Every key hits the same endpoint (`https://api.poli.page`). Standard and service
 | `$client->documents->get($id)` | `DocumentDescriptor` | Retrieve a stored document |
 | `$client->documents->preview($id)` | `DocumentPreviewResult` | Stored document's paginated HTML |
 | `$client->documents->thumbnails($id, $options)` | `list<Thumbnail>` | Page thumbnails (PNG/JPEG, base64) |
+| `$client->documents->proof($id)` | `DocumentProofResult` | The proof of a document's generation, and the same signed as a JWS |
+| `$client->documents->verify($sha256)` | `VerifyResult` | The stored documents whose PDF has this SHA-256 |
+| `$client->documents->verifyBytes($bytes)` | `VerifyResult` | Hash the bytes here, then `verify` |
+| `$client->documents->verifyFile($path)` | `VerifyResult` | Hash the file here, in chunks, then `verify` |
 | `$client->documents->delete($id)` | `void` | Soft-delete a stored document |
 | `PoliPage\renderToFile($client, $input, $path)` | `void` | Render and stream to disk |
 

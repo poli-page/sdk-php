@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Document integrity proof. `DocumentDescriptor::$sha256`, the SHA-256 of the PDF
+  (`null` when the API sent none). `$client->documents->proof($id)` returns a
+  `DocumentProofResult` (`proof`, `jws`) for a stored document, also a deleted or
+  expired one. `$client->documents->verify($sha256)` returns a `VerifyResult`: the
+  documents whose PDF has this hash. The SDK does not verify the JWS.
+- `$client->documents->verifyBytes($bytes)` and `verifyFile($path)` hash locally,
+  `verifyFile` in chunks, and call `verify`; the PDF is never uploaded.
+- `io_error` also covers a file `verifyFile()` cannot read:
+  `Failed to read file: <path>: <reason>`, with `not a regular file` for a
+  directory, FIFO, socket or device. No request is sent.
+- Known API codes `PROOF_NOT_AVAILABLE` (404, not retried) and
+  `PROOF_SIGNING_UNAVAILABLE` (503, retried like any 5xx), as `PoliPageException`
+  constants.
+
+### Changed
+
+- CI pins the API contract v0.19.0-dev.2 (the document integrity proof).
+
 ## [0.18.0] - 2026-12-04
 
 ### Added
