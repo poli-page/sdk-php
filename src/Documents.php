@@ -127,7 +127,7 @@ final class Documents
     }
 
     /**
-     * Retrieve the proof of a stored document's generation: the proof
+     * Retrieve the proof of a stored document's generation, as the proof
      * payload and the same payload signed by Poli Page as a compact JWS
      * (ES256). Unlike the other documents methods it also answers for a
      * deleted or expired document: `proof->document->state` says which.
@@ -150,8 +150,8 @@ final class Documents
     }
 
     /**
-     * Find the stored documents whose PDF has this SHA-256: the documents of
-     * the key's organization, environment and project scope, newest first.
+     * Find the stored documents whose PDF has this SHA-256, among the documents
+     * of the key's organization, environment and project scope, newest first.
      * No match is an empty list, never an error.
      *
      * The hash is sent as given: a value that is not 64 lowercase hex

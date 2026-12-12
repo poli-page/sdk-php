@@ -9,6 +9,7 @@ import {
   enforcePageShape,
   canonicalSlugs,
 } from './src/preset/index.js';
+import { withTheme } from './src/preset/theme/with-theme.js';
 
 // The preset lives at docs/src/preset/. It's vendored from the
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
@@ -26,6 +27,8 @@ const lint = [enforcePageShape, canonicalSlugs];
 export default defineConfig({
   site: 'https://poli-page.github.io',
   base: '/sdk-php',
+  // The site has no home page: `/` opens on the Install page.
+  redirects: { '/': '/sdk-php/getting-started/install/' },
   vite: {
     resolve: {
       alias: { '@preset': presetRoot },
@@ -36,14 +39,16 @@ export default defineConfig({
   },
   integrations: [
     starlight(
-      polipagePreset({
-        language: 'php',
-        repo: 'poli-page/sdk-php',
-        package: { kind: 'composer', name: 'poli-page/sdk' },
-        minRuntime: '8.3',
-      }),
+      withTheme(
+        polipagePreset({
+          language: 'php',
+          repo: 'poli-page/sdk-php',
+          package: { kind: 'composer', name: 'poli-page/sdk' },
+          minRuntime: '8.3',
+        }),
+      ),
     ),
     // After starlight(), so Starlight uses this mdx() instead of its own.
-    mdx({ optimize: true, remarkPlugins: lint }),
+    mdx({ optimize: true, gfm: true, remarkPlugins: lint }),
   ],
 });
