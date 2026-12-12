@@ -6,6 +6,7 @@ import { unified } from '@astrojs/markdown-remark';
 
 import {
   polipagePreset,
+  PROFILES,
   enforcePageShape,
   canonicalSlugs,
 } from './src/preset/index.js';
@@ -17,6 +18,11 @@ import { withTheme } from './src/preset/theme/with-theme.js';
 // components (e.g. `@preset/components/ApiKeyCallout.astro`) and the
 // shared CSS path (`@preset/styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
+
+// The site has no home page (`/` redirects to Install), so `index.mdx` is not a
+// required page. Filter it out of the profile before the lint is built; the
+// preset itself stays untouched.
+PROFILES.sdk.requiredPages = PROFILES.sdk.requiredPages.filter((p) => p !== 'index.mdx');
 
 // The page-set lint, with the SDK profile (the default). It goes in both places:
 // `markdown.processor` lints `.md` pages, `mdx()` lints `.mdx` pages.
