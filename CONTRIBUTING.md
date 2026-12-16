@@ -32,7 +32,7 @@ plus one job each on macOS and Windows for the newest version.
 
 CI also runs `tests/Contract` against the
 [Poli Page API contract](https://github.com/poli-page/api-contract), pinned
-by commit in `.github/workflows/test.yml`: every SDK case of `contract.json`
+by commit in `api-contract.pin`: every SDK case of `contract.json`
 runs against a local mock server, through Guzzle and through Symfony
 HttpClient. Without `POLI_CONTRACT` the suite is skipped locally (and fails
 in CI). To run it, download that version's `contract.json` and run
