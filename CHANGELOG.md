@@ -502,7 +502,7 @@ breaking changes may still land before 1.0.0.
   `php-http/discovery` — pick any concrete HTTP client and PSR-7
   implementation.
 - Runnable end-to-end demo at `examples/demo.php` exercising every
-  public method against the develop API.
+  public method against the API.
 
 ### Tooling
 
