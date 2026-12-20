@@ -3,7 +3,7 @@ title: Render modes
 description: Every render takes one input — a project and template published in the key's environment, plus data.
 ---
 
-The PHP SDK has a single render input, `RenderInput`: the `project` and `template` slugs of a published template, plus the `data` array that fills its placeholders. Every render method takes it — `$client->render->pdf()`, `$client->render->pdfStream()`, `$client->render->document()` and the `renderToFile()` helper.
+The PHP SDK has a single render input, `RenderInput`: the `project` and `template` slugs of a published template, plus the `data` array that fills its placeholders. Every render method takes it — `$client->render->pdf()`, `$client->render->pdfStream()`, `$client->render->document()`, `$client->render->preview()` and the `renderToFile()` helper.
 
 ## The render input
 

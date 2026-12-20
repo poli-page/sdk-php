@@ -173,6 +173,26 @@ function methodTargets(): array
             'errorCodes' => renderErrorCodes(),
         ],
         [
+            'slug' => 'render-preview',
+            'displayName' => 'render->preview',
+            'class' => \PoliPage\Render::class,
+            'method' => 'preview',
+            'example' => 'render-preview.php',
+            'errorCodes' => array_values(array_diff(renderErrorCodes(), ['invalid_response'])),
+        ],
+        [
+            'slug' => 'auth-whoami',
+            'displayName' => 'auth->whoami',
+            'class' => \PoliPage\Auth::class,
+            'method' => 'whoami',
+            'example' => 'auth-whoami.php',
+            'errorCodes' => [
+                ...authErrorCodes(), 'SESSION_EXPIRED', 'ACCOUNT_DELETION_SCHEDULED', 'NOT_A_MEMBER',
+                'MFA_ENROLMENT_REQUIRED', 'MISSING_ORG_CONTEXT', 'CLIENT_VERSION_UNSUPPORTED',
+                ...serverErrorCodes(), 'invalid_response',
+            ],
+        ],
+        [
             'slug' => 'documents-get',
             'displayName' => 'documents->get',
             'class' => \PoliPage\Documents::class,
@@ -285,10 +305,11 @@ Or call the full constructor to override `baseUrl`, `timeout`, `maxRetries`, inj
 
 ## Namespaces
 
-The client exposes two namespace properties:
+The client exposes three namespace properties:
 
-- [`render`](./methods/render-pdf/) — render PDFs (in memory, streaming, or as a stored document).
+- [`render`](./methods/render-pdf/) — render PDFs (in memory, streaming, or as a stored document), or preview a template as HTML.
 - [`documents`](./methods/documents-get/) — fetch, preview, thumbnail, or delete stored documents.
+- [`auth`](./methods/auth-whoami/) — who the client's API key is.
 
 The standalone helper [`renderToFile`](./methods/render-to-file/) is a free function in the `PoliPage\\` namespace, autoloaded via Composer.
 
@@ -393,6 +414,7 @@ function buildTypesPage(): string
         \PoliPage\PoliPage::class,
         \PoliPage\Render::class,
         \PoliPage\Documents::class,
+        \PoliPage\Auth::class,
         \PoliPage\RenderInput::class,
         \PoliPage\DocumentDescriptor::class,
         \PoliPage\DocumentPreviewResult::class,
@@ -405,6 +427,11 @@ function buildTypesPage(): string
         \PoliPage\VerifyResult::class,
         \PoliPage\IntegrityMatch::class,
         \PoliPage\RenderMetadata::class,
+        \PoliPage\Identity::class,
+        \PoliPage\IdentityAuth::class,
+        \PoliPage\IdentityKey::class,
+        \PoliPage\IdentityOrganization::class,
+        \PoliPage\IdentityServiceAccount::class,
         \PoliPage\Events\RetryEvent::class,
     ];
 
@@ -475,6 +502,8 @@ function apiErrorGroups(): array
             ['code' => 'MISSING_API_KEY', 'when' => 'No API key in the request.'],
             ['code' => 'INVALID_API_KEY', 'when' => 'The API key is unknown, malformed or revoked, its environment is deleted, or its service account is disabled or deleted.'],
             ['code' => 'API_KEY_EXPIRED', 'when' => 'The key\'s expiry has passed.'],
+            ['code' => 'SESSION_EXPIRED', 'when' => '`auth->whoami()` with a session whose expiry has passed (401). Not retryable.'],
+            ['code' => 'ACCOUNT_DELETION_SCHEDULED', 'when' => '`auth->whoami()` for an account scheduled for deletion (401 or 403). Not retryable.'],
         ],
         'Organization state and permissions' => [
             ['code' => 'ORGANIZATION_PAYMENT_GRACE', 'when' => 'The organization is in payment grace: read-only, writes are refused.'],
@@ -488,6 +517,9 @@ function apiErrorGroups(): array
             ['code' => 'ENVIRONMENT_PROTECTED',      'when' => '`documents->delete` in a protected environment without the owner or admin role.'],
             ['code' => 'THUMBNAILS_NOT_AVAILABLE',   'when' => '`documents->thumbnails` on a tier without thumbnails.'],
             ['code' => 'PROOF_NOT_AVAILABLE',        'when' => '`documents->proof` on a document with no recorded hash (404). Not retryable.'],
+            ['code' => 'NOT_A_MEMBER',               'when' => '`auth->whoami()` for a principal that is not a member of the organization (403). Not retryable.'],
+            ['code' => 'MFA_ENROLMENT_REQUIRED',     'when' => '`auth->whoami()` where the organization requires multi-factor authentication and the principal has none (403). Not retryable.'],
+            ['code' => 'CLIENT_VERSION_UNSUPPORTED', 'when' => 'The API no longer supports this SDK version (426). Not retryable: upgrade the SDK.'],
         ],
         'Not found' => [
             ['code' => 'NOT_FOUND',                  'when' => 'Generic not found, e.g. an unknown route.'],
@@ -508,6 +540,7 @@ function apiErrorGroups(): array
             ['code' => 'ENVIRONMENT_MISMATCH',          'when' => 'The request named another environment than the key\'s. The SDK never sends one.'],
             ['code' => 'RENDER_BODY_TOO_LARGE',         'when' => 'The request body is over the API\'s size limit.'],
             ['code' => 'DOCUMENT_TOO_LARGE',            'when' => 'The document exceeds an engine limit.'],
+            ['code' => 'MISSING_ORG_CONTEXT',           'when' => '`auth->whoami()` with a request that names no organization (400). Not retryable.'],
         ],
         'Rate and quota' => [
             ['code' => 'RATE_LIMIT_EXCEEDED',  'when' => 'Too many requests for this key. Retryable.'],

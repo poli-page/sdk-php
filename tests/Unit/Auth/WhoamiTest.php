@@ -9,20 +9,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Auth;
 use PoliPage\Exception\AuthenticationException;
-use PoliPage\Identity;
-use PoliPage\IdentityAuth;
-use PoliPage\IdentityKey;
-use PoliPage\IdentityOrganization;
-use PoliPage\IdentityServiceAccount;
 use PoliPage\PoliPageException;
 use PoliPage\Tests\Support\FakeTransport;
 
 #[CoversClass(Auth::class)]
-#[CoversClass(Identity::class)]
-#[CoversClass(IdentityAuth::class)]
-#[CoversClass(IdentityKey::class)]
-#[CoversClass(IdentityOrganization::class)]
-#[CoversClass(IdentityServiceAccount::class)]
 final class WhoamiTest extends TestCase
 {
     public function testGetsTheIdentityOfTheKeyAndReturnsEveryField(): void
