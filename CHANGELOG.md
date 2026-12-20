@@ -19,11 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Known API code constants `SESSION_EXPIRED`, `ACCOUNT_DELETION_SCHEDULED`,
   `NOT_A_MEMBER`, `MFA_ENROLMENT_REQUIRED`, `MISSING_ORG_CONTEXT` and
   `CLIENT_VERSION_UNSUPPORTED`.
+- `DocumentDescriptor::$deleteAfter` (ISO 8601 instant the document is deleted from,
+  or `null` when it is kept) and `DocumentDescriptor::$storage` (`ephemeral` or
+  `permanent`, any other value returned as is), on `render->document()` and
+  `documents->get()`. An API that sends neither field reads as `null` and `''`.
 
 ### Changed
 
-- CI pins the API contract v0.25.0 (v0.24.0 before). Since the SDK's last release the
-  contract adds the routes `POST /v1/preview`, `GET /v1/me` and
+- CI pins the API contract v0.26.0-dev.1 (v0.24.0 before). The
+  pin is a pre-release: the next release waits for the contract's stable v0.26.0 tag
+  and re-pins it first (`scripts/check-contract-version.sh` refuses a commit without
+  one). Since the SDK's last release the contract adds `deleteAfter` and `storage` to
+  the document descriptor, adds the routes `POST /v1/preview`, `GET /v1/me` and
   `POST /v1/projects/:project/uploads`, changes the answer of
   `POST /v1/projects/:project/publish`, and adds the codes `PROJECT_TOO_LARGE`,
   `UPLOAD_NOT_FOUND`, `UPLOAD_CHECKSUM_MISMATCH` and `UPLOAD_FILE_MISSING`. The SDK

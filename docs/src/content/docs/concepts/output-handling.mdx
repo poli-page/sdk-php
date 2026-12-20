@@ -76,6 +76,14 @@ $pdf = $doc->downloadPdf();
 
 `presignedPdfUrl` has a 15-minute TTL. If it expires, call `$client->documents->get($documentId)` to refresh.
 
+The descriptor also says how long the document is kept. `storage` is `ephemeral` or `permanent` (any other value the API adds is returned as is), and `deleteAfter` is the ISO 8601 instant the document is deleted from, or `null` when it is kept until you delete it. An ephemeral document is deleted at `deleteAfter`: if your application needs the PDF, download it right after the render. The SDK never compares `deleteAfter` with its own clock; a document already deleted is the API's `410 DOCUMENT_GONE`.
+
+```php
+if ($doc->storage === 'ephemeral') {
+    file_put_contents('./out.pdf', $doc->downloadPdf()); // gone after $doc->deleteAfter
+}
+```
+
 ## Example
 
 ```php
