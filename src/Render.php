@@ -10,7 +10,7 @@ use Psr\Http\Message\StreamInterface;
 
 /**
  * The `render` namespace exposed as `$client->render`: the three render
- * operations, all `POST /v1/render`.
+ * operations, all `POST /v1/render`, and the HTML preview, `POST /v1/preview`.
  */
 final class Render
 {
@@ -79,12 +79,7 @@ final class Render
      */
     public function document(RenderInput $input): DocumentDescriptor
     {
-        if ($input->project === '') {
-            throw new PoliPageException(
-                Constants::MESSAGE_PROJECT_REQUIRED,
-                PoliPageException::PROJECT_REQUIRED_FOR_DOCUMENT,
-            );
-        }
+        self::requireProject($input);
 
         $raw = $this->transport->post(
             Constants::PATH_RENDER,
@@ -94,5 +89,37 @@ final class Render
         );
 
         return DocumentDescriptor::fromWire($raw, $this->transport);
+    }
+
+    /**
+     * Render a project + template to paginated HTML, without producing a PDF
+     * or storing a document. The API answers `text/html` and exposes the page
+     * count via the `X-Document-Page-Count` header; the SDK assembles both.
+     * `POST /v1/preview`, same input as {@see document}.
+     *
+     * @throws PoliPageException see {@see pdf} for the failure modes (there is no download)
+     */
+    public function preview(RenderInput $input): DocumentPreviewResult
+    {
+        self::requireProject($input);
+
+        $response = $this->transport->postText(
+            Constants::PATH_RENDER_PREVIEW,
+            $input->toWire(),
+            $input->idempotencyKey,
+            $input->timeout,
+        );
+
+        return DocumentPreviewResult::fromText($response);
+    }
+
+    private static function requireProject(RenderInput $input): void
+    {
+        if ($input->project === '') {
+            throw new PoliPageException(
+                Constants::MESSAGE_PROJECT_REQUIRED,
+                PoliPageException::PROJECT_REQUIRED_FOR_DOCUMENT,
+            );
+        }
     }
 }

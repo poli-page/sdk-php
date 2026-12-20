@@ -27,7 +27,7 @@ There is no version to pick: the render uses the project's copy published in the
 
 The API renders only published templates. To try a template or a piece of HTML before you publish it, use the public playground at [play.poli.page](https://play.poli.page).
 
-`$client->documents->preview($id)` stays: it returns the stored HTML of a document you already rendered.
+`$client->render->preview($input)` takes the same `RenderInput` as `document()` and returns the paginated HTML of a published template, with its page count, without producing a PDF or storing a document. `$client->documents->preview($id)` returns the stored HTML of a document you already rendered. Both return a `DocumentPreviewResult` (`html`, `pageCount`).
 
 ## Example
 

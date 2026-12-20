@@ -218,6 +218,8 @@ Every key hits the same endpoint (`https://api.poli.page`). Standard and service
 | `$client->render->pdf($input)` | `string` | Render a PDF, return raw bytes |
 | `$client->render->pdfStream($input)` | `Psr\Http\Message\StreamInterface` | Render and stream the response |
 | `$client->render->document($input)` | `DocumentDescriptor` | Render and return descriptor (skip auto-download) |
+| `$client->render->preview($input)` | `DocumentPreviewResult` | Render a published template to paginated HTML, with no PDF and no stored document |
+| `$client->auth->whoami()` | `Identity` | Who the API key is: its authentication, the key and its organization |
 | `$client->documents->get($id)` | `DocumentDescriptor` | Retrieve a stored document |
 | `$client->documents->preview($id)` | `DocumentPreviewResult` | Stored document's paginated HTML |
 | `$client->documents->thumbnails($id, $options)` | `list<Thumbnail>` | Page thumbnails (PNG/JPEG, base64) |

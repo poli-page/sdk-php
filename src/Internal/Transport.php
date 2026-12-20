@@ -47,6 +47,16 @@ interface Transport
     public function getText(string $path, ?float $timeout): TextResponse;
 
     /**
+     * Send an authenticated POST for an endpoint that answers `text/html`
+     * rather than JSON (currently only `/v1/preview`), with the same retry
+     * and idempotency as {@see post}.
+     *
+     * @param array<string, mixed> $body
+     * @param float|null           $timeout per-call override; `null` defers to the client default
+     */
+    public function postText(string $path, array $body, ?string $idempotencyKey, ?float $timeout): TextResponse;
+
+    /**
      * Send an authenticated DELETE and ignore the response body.
      */
     public function delete(string $path, ?float $timeout): void;

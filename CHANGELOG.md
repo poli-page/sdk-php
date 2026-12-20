@@ -7,14 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `$client->render->preview($input)` renders a published template to paginated HTML
+  without producing a PDF or storing a document (`POST /v1/preview`). It takes the
+  same `RenderInput` as `render->document()` and returns a `DocumentPreviewResult`
+  (`html`, `pageCount`), like `documents->preview($id)`.
+- `$client->auth->whoami()` returns the `Identity` of the API key (`GET /v1/me`):
+  its `auth` (`IdentityAuth`), its `key` (`IdentityKey`) and its `org`
+  (`IdentityOrganization`); the answer's `user` is not part of it.
+- Known API code constants `SESSION_EXPIRED`, `ACCOUNT_DELETION_SCHEDULED`,
+  `NOT_A_MEMBER`, `MFA_ENROLMENT_REQUIRED`, `MISSING_ORG_CONTEXT` and
+  `CLIENT_VERSION_UNSUPPORTED`.
+
 ### Changed
 
-- CI pins the API contract v0.24.0. The contract adds the routes `POST /v1/preview`
-  and `POST /v1/projects/:project/uploads`, changes the answer of
+- CI pins the API contract v0.25.0 (v0.24.0 before). Since the SDK's last release the
+  contract adds the routes `POST /v1/preview`, `GET /v1/me` and
+  `POST /v1/projects/:project/uploads`, changes the answer of
   `POST /v1/projects/:project/publish`, and adds the codes `PROJECT_TOO_LARGE`,
   `UPLOAD_NOT_FOUND`, `UPLOAD_CHECKSUM_MISMATCH` and `UPLOAD_FILE_MISSING`. The SDK
-  exposes none of these routes and no contract case covers them, so it adds
-  no method or code constant for them; the render and document cases pass unchanged.
+  adds `render->preview()` and `auth->whoami()`, the two routes the contract covers
+  with cases; it exposes neither the uploads nor the publish route, so it adds no
+  method or code constant for them.
 
 ## [0.19.0] - 2026-12-05
 

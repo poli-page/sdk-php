@@ -29,6 +29,9 @@ final class FakeTransport implements Transport
     /** @var list<array{path: string, timeout: ?float}> */
     public array $getTextCalls = [];
 
+    /** @var list<array{path: string, body: array<string, mixed>, idempotencyKey: ?string, timeout: ?float}> */
+    public array $postTextCalls = [];
+
     /** @var list<array{path: string, timeout: ?float}> */
     public array $deleteCalls = [];
 
@@ -52,6 +55,8 @@ final class FakeTransport implements Transport
 
     public ?TextResponse $getTextResponse = null;
 
+    public ?TextResponse $postTextResponse = null;
+
     /** @var list<TextResponse> */
     public array $getTextResponses = [];
 
@@ -65,6 +70,7 @@ final class FakeTransport implements Transport
     public ?\Throwable $postException = null;
     public ?\Throwable $getException = null;
     public ?\Throwable $getTextException = null;
+    public ?\Throwable $postTextException = null;
     public ?\Throwable $deleteException = null;
     public ?\Throwable $fetchBytesException = null;
     public ?\Throwable $streamBytesException = null;
@@ -117,6 +123,27 @@ final class FakeTransport implements Transport
         }
 
         return $this->getTextResponse;
+    }
+
+    public function postText(string $path, array $body, ?string $idempotencyKey, ?float $timeout): TextResponse
+    {
+        $this->postTextCalls[] = [
+            'path' => $path,
+            'body' => $body,
+            'idempotencyKey' => $idempotencyKey,
+            'timeout' => $timeout,
+        ];
+        if ($this->postTextException !== null) {
+            throw $this->postTextException;
+        }
+        if ($this->postTextResponse === null) {
+            throw new PoliPageException(
+                'FakeTransport::postTextResponse is unset — set it before calling postText',
+                PoliPageException::INTERNAL_ERROR,
+            );
+        }
+
+        return $this->postTextResponse;
     }
 
     public function delete(string $path, ?float $timeout): void

@@ -48,7 +48,17 @@ class PoliPageException extends \RuntimeException
     public const INVALID_API_KEY = 'INVALID_API_KEY';
     /** 401. The key's expiry has passed. Not retried. */
     public const API_KEY_EXPIRED = 'API_KEY_EXPIRED';
+    /** 401. The session's expiry has passed (`auth->whoami()` answering a session). Not retried. */
+    public const SESSION_EXPIRED = 'SESSION_EXPIRED';
+    /** 401 or 403. The account is scheduled for deletion. Not retried. */
+    public const ACCOUNT_DELETION_SCHEDULED = 'ACCOUNT_DELETION_SCHEDULED';
     public const FORBIDDEN = 'FORBIDDEN';
+    /** 403. The principal is not a member of the organization. Not retried. */
+    public const NOT_A_MEMBER = 'NOT_A_MEMBER';
+    /** 403. The organization requires multi-factor authentication and the principal has none enrolled. Not retried. */
+    public const MFA_ENROLMENT_REQUIRED = 'MFA_ENROLMENT_REQUIRED';
+    /** 426. The API no longer supports this client's version: upgrade the SDK. Not retried. */
+    public const CLIENT_VERSION_UNSUPPORTED = 'CLIENT_VERSION_UNSUPPORTED';
     /** 403. The key is restricted to other projects than the one rendered. Not retried. */
     public const PROJECT_OUT_OF_SCOPE = 'PROJECT_OUT_OF_SCOPE';
     /** 403. The principal's role on this restricted project is too low (the body names `requiredRole`). Not retried. */
@@ -71,6 +81,8 @@ class PoliPageException extends \RuntimeException
     public const DOCUMENT_NOT_FOUND = 'DOCUMENT_NOT_FOUND';
     public const DOCUMENT_GONE = 'DOCUMENT_GONE';
     public const VALIDATION_ERROR = 'VALIDATION_ERROR';
+    /** 400. The request names no organization (`auth->whoami()`). Not retried. */
+    public const MISSING_ORG_CONTEXT = 'MISSING_ORG_CONTEXT';
     public const MISSING_DATA = 'MISSING_DATA';
     public const MISSING_TEMPLATE_SLUG = 'MISSING_TEMPLATE_SLUG';
     public const PROJECT_REQUIRED_FOR_DOCUMENT = 'PROJECT_REQUIRED_FOR_DOCUMENT';
