@@ -16,3 +16,5 @@ echo "documentId: {$doc->documentId}\n";
 echo "pageCount: {$doc->pageCount}\n";
 echo "presignedPdfUrl: {$doc->presignedPdfUrl}\n";
 echo "expiresAt: {$doc->expiresAt}\n";
+echo "storage: {$doc->storage}\n";
+echo "deleteAfter: " . ($doc->deleteAfter ?? 'never') . "\n";

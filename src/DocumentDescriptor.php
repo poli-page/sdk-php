@@ -26,6 +26,13 @@ use PoliPage\Internal\Transport;
  * SDK's retry policy** — the URL is already signed and the storage
  * endpoint does not honour either.
  *
+ * `deleteAfter` is the ISO 8601 instant the document is deleted from, or
+ * `null` when it is kept until deleted (or the API did not send the field).
+ * `storage` is the document's storage class (`ephemeral` or `permanent`),
+ * an open set returned verbatim, or `''` when the API did not send it.
+ * The SDK never compares `deleteAfter` with its own clock: a document past
+ * it is the API's `410 DOCUMENT_GONE`.
+ *
  * The presigned URL has a 15-minute TTL; on `DOWNLOAD_FAILED`, call
  * `$client->documents->get($documentId)` to obtain a fresh URL (Phase 4).
  */
@@ -50,6 +57,8 @@ final readonly class DocumentDescriptor
         public RenderMetadata $metadata,
         public string $presignedPdfUrl,
         public string $expiresAt,
+        public ?string $deleteAfter,
+        public string $storage,
         /** @internal Transport back-reference; not exposed via getters. */
         private Transport $transport,
     ) {
@@ -107,6 +116,8 @@ final readonly class DocumentDescriptor
             metadata: new RenderMetadata(self::metadataField($raw)),
             presignedPdfUrl: self::stringField($raw, 'presignedPdfUrl'),
             expiresAt: self::stringField($raw, 'expiresAt'),
+            deleteAfter: self::nullableStringField($raw, 'deleteAfter'),
+            storage: self::nullableStringField($raw, 'storage') ?? '',
             transport: $transport,
         );
     }

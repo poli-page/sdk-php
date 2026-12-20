@@ -19,9 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Known API code constants `SESSION_EXPIRED`, `ACCOUNT_DELETION_SCHEDULED`,
   `NOT_A_MEMBER`, `MFA_ENROLMENT_REQUIRED`, `MISSING_ORG_CONTEXT` and
   `CLIENT_VERSION_UNSUPPORTED`.
+- `DocumentDescriptor::$deleteAfter` (ISO 8601 instant the document is deleted from,
+  or `null` when it is kept) and `DocumentDescriptor::$storage` (`ephemeral` or
+  `permanent`, any other value returned as is), on `render->document()` and
+  `documents->get()`. An API that sends neither field reads as `null` and `''`.
 
 ### Changed
 
+- CI pins the API contract v0.26.0-dev.1 (v0.25.0 before), which adds `deleteAfter`
+  and `storage` to the document descriptor.
 - CI pins the API contract v0.25.0 (v0.24.0 before). Since the SDK's last release the
   contract adds the routes `POST /v1/preview`, `GET /v1/me` and
   `POST /v1/projects/:project/uploads`, changes the answer of

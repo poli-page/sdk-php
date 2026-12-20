@@ -36,6 +36,8 @@ final class DocumentWire
             'metadata' => [],
             'presignedPdfUrl' => 'https://s3.example.com/doc.pdf?sig=abc',
             'expiresAt' => '2026-05-21T12:15:00Z',
+            'deleteAfter' => null,
+            'storage' => 'permanent',
         ], $overrides);
     }
 

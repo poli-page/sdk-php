@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PoliPage\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PoliPage\DocumentDescriptor;
 use PoliPage\PoliPageException;
@@ -99,6 +100,51 @@ final class DocumentDescriptorTest extends TestCase
         $descriptor = DocumentDescriptor::fromWire($payload, new FakeTransport());
 
         self::assertNull($descriptor->sha256);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, ?string, string}>
+     */
+    public static function storageCases(): iterable
+    {
+        yield 'ephemeral with a deletion date' => [
+            ['deleteAfter' => '2026-12-27T10:00:00.000Z', 'storage' => 'ephemeral'],
+            '2026-12-27T10:00:00.000Z',
+            'ephemeral',
+        ];
+        yield 'permanent with no deletion date' => [
+            ['deleteAfter' => null, 'storage' => 'permanent'],
+            null,
+            'permanent',
+        ];
+        yield 'an unknown storage value is kept as is' => [
+            ['deleteAfter' => null, 'storage' => 'archived'],
+            null,
+            'archived',
+        ];
+        yield 'an API that sends neither field' => [[], null, ''];
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     */
+    #[DataProvider('storageCases')]
+    public function testFromWireReadsDeleteAfterAndStorage(array $fields, ?string $deleteAfter, string $storage): void
+    {
+        $descriptor = DocumentDescriptor::fromWire(array_replace(self::wirePayload(), $fields), new FakeTransport());
+
+        self::assertSame($deleteAfter, $descriptor->deleteAfter);
+        self::assertSame($storage, $descriptor->storage);
+    }
+
+    public function testFromWireThrowsOnANonStringStorage(): void
+    {
+        $payload = self::wirePayload();
+        $payload['storage'] = 1;
+
+        $this->expectException(PoliPageException::class);
+        $this->expectExceptionMessage('field "storage" must be string|null, got int');
+        DocumentDescriptor::fromWire($payload, new FakeTransport());
     }
 
     public function testHasNoVersionField(): void
