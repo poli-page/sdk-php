@@ -42,7 +42,7 @@ final class ContractTest extends TestCase
     /** The normalization ids this test applies; each must be listed in the contract's policy. */
     private const NORMALIZATIONS_USED = [
         'N-STATUS-NULL', 'N-REQID-NULL', 'N-BYTES', 'N-DELETE-NULL', 'N-THUMBS-ARRAY',
-        'N-PREVIEW', 'N-DESCRIPTOR', 'N-DURATION-MS', 'N-PROOF', 'N-VERIFY',
+        'N-PREVIEW', 'N-IDENTITY', 'N-DESCRIPTOR', 'N-DURATION-MS', 'N-PROOF', 'N-VERIFY',
     ];
 
     private const UUID_V4 = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/';

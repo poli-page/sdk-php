@@ -10,6 +10,7 @@ use PoliPage\DocumentPreviewResult;
 use PoliPage\DocumentProofResult;
 use PoliPage\Events\RequestEvent;
 use PoliPage\Events\RetryEvent;
+use PoliPage\Identity;
 use PoliPage\IntegrityMatch;
 use PoliPage\Orientation;
 use PoliPage\PageFormat;
@@ -147,6 +148,8 @@ final class CaseInvoker
             'render.pdf' => self::bytes($client->render->pdf($this->renderInput($args))),
             'render.pdfStream' => self::bytes(self::readStream($client->render->pdfStream($this->renderInput($args)))),
             'render.document' => self::descriptor($client->render->document($this->renderInput($args))),
+            'render.preview' => self::preview($client->render->preview($this->renderInput($args))),
+            'auth.whoami' => self::identity($client->auth->whoami()),
             'documents.get' => self::descriptor($client->documents->get($this->stringArg($args, 0))),
             'documents.preview' => self::preview($client->documents->preview($this->stringArg($args, 0))),
             'documents.thumbnails' => self::thumbnails(
@@ -345,6 +348,47 @@ final class CaseInvoker
     private static function preview(DocumentPreviewResult $preview): array
     {
         return ['html' => $preview->html, 'pageCount' => $preview->pageCount];
+    }
+
+    /**
+     * N-IDENTITY: `{ auth, key, org }`, the §7.9 fields only, under their wire names.
+     *
+     * @return array<string, mixed>
+     */
+    private static function identity(Identity $identity): array
+    {
+        $auth = $identity->auth;
+        $key = $identity->key;
+        $org = $identity->org;
+
+        return [
+            'auth' => [
+                'mode' => $auth->mode,
+                'keyType' => $auth->keyType,
+                'environment' => $auth->environment,
+                'role' => $auth->role,
+                'expiresAt' => $auth->expiresAt,
+                'projects' => $auth->projects,
+                'serviceAccount' => $auth->serviceAccount === null
+                    ? null
+                    : ['id' => $auth->serviceAccount->id, 'name' => $auth->serviceAccount->name],
+            ],
+            'key' => $key === null ? null : [
+                'id' => $key->id,
+                'name' => $key->name,
+                'prefix' => $key->prefix,
+                'preview' => $key->preview,
+                'createdAt' => $key->createdAt,
+                'lastUsedAt' => $key->lastUsedAt,
+            ],
+            'org' => $org === null ? null : [
+                'id' => $org->id,
+                'slug' => $org->slug,
+                'name' => $org->name,
+                'tier' => $org->tier,
+                'lifecycleStatus' => $org->lifecycleStatus,
+            ],
+        ];
     }
 
     /**

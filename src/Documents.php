@@ -58,12 +58,8 @@ final class Documents
             sprintf(Constants::PATH_DOCUMENT_PREVIEW, rawurlencode($id)),
             null,
         );
-        $pageCount = self::parsePageCount($response->header(Constants::HEADER_DOCUMENT_PAGE_COUNT));
 
-        return new DocumentPreviewResult(
-            html: $response->body,
-            pageCount: $pageCount,
-        );
+        return DocumentPreviewResult::fromText($response);
     }
 
     /**
@@ -296,18 +292,5 @@ final class Documents
     private static function pathFor(string $id): string
     {
         return sprintf(Constants::PATH_DOCUMENT, rawurlencode($id));
-    }
-
-    private static function parsePageCount(?string $headerValue): int
-    {
-        if ($headerValue === null) {
-            return 0;
-        }
-        if (!is_numeric($headerValue)) {
-            return 0;
-        }
-        $value = (int) $headerValue;
-
-        return $value >= 0 ? $value : 0;
     }
 }

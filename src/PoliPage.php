@@ -59,6 +59,7 @@ final class PoliPage implements Transport
 
     public readonly Render $render;
     public readonly Documents $documents;
+    public readonly Auth $auth;
 
     private readonly string $apiKey;
     private readonly string $baseUrl;
@@ -125,6 +126,7 @@ final class PoliPage implements Transport
         $this->jitterSource = $jitterSource;
         $this->render = new Render($this);
         $this->documents = new Documents($this);
+        $this->auth = new Auth($this);
     }
 
     /**
@@ -137,6 +139,21 @@ final class PoliPage implements Transport
     }
 
     public function post(string $path, array $body, ?string $idempotencyKey, ?float $timeout): array
+    {
+        $response = $this->runPost($path, $body, $idempotencyKey, $timeout);
+
+        return $this->decodeJsonBody($response);
+    }
+
+    public function postText(string $path, array $body, ?string $idempotencyKey, ?float $timeout): TextResponse
+    {
+        return self::textResponse($this->runPost($path, $body, $idempotencyKey, $timeout));
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function runPost(string $path, array $body, ?string $idempotencyKey, ?float $timeout): ResponseInterface
     {
         $key = $idempotencyKey ?? Uuid4::generate();
         try {
@@ -152,9 +169,7 @@ final class PoliPage implements Transport
             );
         }
 
-        $response = $this->runWithRetry('POST', $path, $key, $payload, $timeout);
-
-        return $this->decodeJsonBody($response);
+        return $this->runWithRetry('POST', $path, $key, $payload, $timeout);
     }
 
     public function get(string $path, ?float $timeout): array
@@ -166,7 +181,11 @@ final class PoliPage implements Transport
 
     public function getText(string $path, ?float $timeout): TextResponse
     {
-        $response = $this->runWithRetry('GET', $path, null, null, $timeout);
+        return self::textResponse($this->runWithRetry('GET', $path, null, null, $timeout));
+    }
+
+    private static function textResponse(ResponseInterface $response): TextResponse
+    {
         // PSR-7 stubs type getHeaders() loosely (outer key as array-key); at
         // runtime every implementation we care about ships string header
         // names. Narrow explicitly via @var so TextResponse's strict shape

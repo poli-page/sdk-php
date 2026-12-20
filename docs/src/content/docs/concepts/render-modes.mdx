@@ -3,7 +3,7 @@ title: Render modes
 description: Every render takes one input — a project and template published in the key's environment, plus data.
 ---
 
-The PHP SDK has a single render input, `RenderInput`: the `project` and `template` slugs of a published template, plus the `data` array that fills its placeholders. Every render method takes it — `$client->render->pdf()`, `$client->render->pdfStream()`, `$client->render->document()` and the `renderToFile()` helper.
+The PHP SDK has a single render input, `RenderInput`: the `project` and `template` slugs of a published template, plus the `data` array that fills its placeholders. Every render method takes it — `$client->render->pdf()`, `$client->render->pdfStream()`, `$client->render->document()`, `$client->render->preview()` and the `renderToFile()` helper.
 
 ## The render input
 
@@ -27,7 +27,7 @@ There is no version to pick: the render uses the project's copy published in the
 
 The API renders only published templates. To try a template or a piece of HTML before you publish it, use the public playground at [play.poli.page](https://play.poli.page).
 
-`$client->documents->preview($id)` stays: it returns the stored HTML of a document you already rendered.
+`$client->render->preview($input)` takes the same `RenderInput` as `document()` and returns the paginated HTML of a published template, with its page count, without producing a PDF or storing a document. `$client->documents->preview($id)` returns the stored HTML of a document you already rendered. Both return a `DocumentPreviewResult` (`html`, `pageCount`).
 
 ## Example
 
