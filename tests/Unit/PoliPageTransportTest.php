@@ -19,6 +19,7 @@ use PoliPage\PoliPage;
 use PoliPage\PoliPageException;
 use PoliPage\RenderInput;
 use PoliPage\Tests\Support\DocumentWire;
+use Psr\Http\Message\RequestInterface;
 
 /**
  * Behavioural coverage for the bits of PoliPage's HTTP path the original
@@ -108,6 +109,34 @@ final class PoliPageTransportTest extends TestCase
         // Retry-After: 0 should win over the otherwise-99s exponential backoff,
         // so the recorded delay sits well under what retryDelay would produce.
         self::assertLessThan(100.0, $events[0]->delayMs, 'Retry-After=0 must override the configured retryDelay');
+    }
+
+    public function testPostTextReturnsTheHtmlBodyAndTheHeaders(): void
+    {
+        $factory = new Psr17Factory();
+        $mock = new MockClient();
+        $mock->addResponse(
+            $factory->createResponse(200)
+                ->withHeader('Content-Type', 'text/html')
+                ->withHeader('X-Document-Page-Count', '2')
+                ->withBody($factory->createStream('<p>x</p>')),
+        );
+        $client = new PoliPage(
+            apiKey: 'pp_sandbox_x',
+            httpClient: $mock,
+            requestFactory: $factory,
+            streamFactory: $factory,
+        );
+
+        $response = $client->postText('/v1/preview', ['project' => 'p'], 'idem-1', null);
+
+        self::assertSame('<p>x</p>', $response->body);
+        self::assertSame('2', $response->header('X-Document-Page-Count'));
+        $request = $mock->getLastRequest();
+        self::assertInstanceOf(RequestInterface::class, $request);
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('idem-1', $request->getHeaderLine('Idempotency-Key'));
+        self::assertSame('{"project":"p"}', (string) $request->getBody());
     }
 
     public function testNonArrayJsonResponseRaisesInternalError(): void
