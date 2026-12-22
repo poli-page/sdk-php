@@ -29,10 +29,6 @@ PROFILES.sdk.requiredPages = PROFILES.sdk.requiredPages.filter((p) => p !== 'ind
 // `markdown.processor` lints `.md` pages, `mdx()` lints `.mdx` pages.
 const lint = [enforcePageShape, canonicalSlugs];
 
-// The theme's plugin keeps inline code chips whole and lets wide tables scroll.
-// Like the lint, it goes in both places.
-const rehypePlugins = [rehypeInlineCodeBreaks];
-
 // Run `astro build` from this folder (`npm run build` in docs/): the preset
 // and the lint read the pages from the working directory.
 export default defineConfig({
@@ -46,7 +42,10 @@ export default defineConfig({
     },
   },
   markdown: {
-    processor: unified({ remarkPlugins: lint, rehypePlugins }),
+    // The theme's plugin keeps inline code chips whole and lets wide tables scroll.
+    // `.mdx` pages inherit it from here: a `rehypePlugins` on `mdx()` would replace
+    // the list Starlight adds to (code blocks, heading anchor links).
+    processor: unified({ remarkPlugins: lint, rehypePlugins: [rehypeInlineCodeBreaks] }),
   },
   integrations: [
     starlight(
@@ -60,6 +59,6 @@ export default defineConfig({
       ),
     ),
     // After starlight(), so Starlight uses this mdx() instead of its own.
-    mdx({ optimize: true, gfm: true, remarkPlugins: lint, rehypePlugins }),
+    mdx({ optimize: true, gfm: true, remarkPlugins: lint }),
   ],
 });
