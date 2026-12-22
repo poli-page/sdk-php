@@ -377,7 +377,7 @@ function buildMethodPage(array $target, string $examplesDir): string
     }
     $example = rtrim((string) file_get_contents($examplePath));
 
-    $descLine = escapeFrontmatter($description);
+    $descLine = frontmatterString($description);
 
     return <<<MDX
 ---
@@ -888,11 +888,14 @@ function firstSentence(string $summary): string
     return substr($para, 0, $pos + 1);
 }
 
-function escapeFrontmatter(string $s): string
+/** A docblock sentence as a YAML double-quoted scalar: a `: ` or a quote in it stays text. */
+function frontmatterString(string $s): string
 {
-    $s = str_replace(["\n", '"'], [' ', '\\"'], $s);
-
-    return substr($s, 0, 150);
+    // The cut counts bytes, so it can split a character: IGNORE drops the broken end.
+    return json_encode(
+        substr(str_replace("\n", ' ', $s), 0, 150),
+        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_IGNORE,
+    );
 }
 
 function packageVersionFromConst(): string
