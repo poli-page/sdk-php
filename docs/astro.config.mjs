@@ -11,6 +11,7 @@ import {
   canonicalSlugs,
 } from './src/preset/index.js';
 import { withTheme } from './src/preset/theme/with-theme.js';
+import { rehypeInlineCodeBreaks } from './src/preset/theme/inline-code-breaks.js';
 
 // The preset lives at docs/src/preset/. It's vendored from the
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
@@ -28,6 +29,10 @@ PROFILES.sdk.requiredPages = PROFILES.sdk.requiredPages.filter((p) => p !== 'ind
 // `markdown.processor` lints `.md` pages, `mdx()` lints `.mdx` pages.
 const lint = [enforcePageShape, canonicalSlugs];
 
+// The theme's plugin keeps inline code chips whole and lets wide tables scroll.
+// Like the lint, it goes in both places.
+const rehypePlugins = [rehypeInlineCodeBreaks];
+
 // Run `astro build` from this folder (`npm run build` in docs/): the preset
 // and the lint read the pages from the working directory.
 export default defineConfig({
@@ -41,7 +46,7 @@ export default defineConfig({
     },
   },
   markdown: {
-    processor: unified({ remarkPlugins: lint }),
+    processor: unified({ remarkPlugins: lint, rehypePlugins }),
   },
   integrations: [
     starlight(
@@ -55,6 +60,6 @@ export default defineConfig({
       ),
     ),
     // After starlight(), so Starlight uses this mdx() instead of its own.
-    mdx({ optimize: true, gfm: true, remarkPlugins: lint }),
+    mdx({ optimize: true, gfm: true, remarkPlugins: lint, rehypePlugins }),
   ],
 });
