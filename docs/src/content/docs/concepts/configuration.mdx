@@ -3,6 +3,9 @@ title: Configuration
 description: Per-client options for timeouts, retries, HTTP client injection, and observability hooks.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import configuration from '@examples/docs/configuration.php?raw';
+
 The `PoliPage` constructor accepts named arguments. Every parameter is optional except `apiKey`. Defaults match the canonical SDK behavior shared by every Poli Page SDK.
 
 ## Available options
@@ -19,23 +22,7 @@ The `PoliPage` constructor accepts named arguments. Every parameter is optional 
 
 ## Example
 
-```php
-<?php
-
-require __DIR__ . '/vendor/autoload.php';
-
-use PoliPage\PoliPage;
-use Psr\Log\LoggerInterface;
-
-$client = new PoliPage(
-    apiKey: $_ENV['POLI_PAGE_API_KEY'],
-    timeout: 30.0,
-    maxRetries: 3,
-    retryDelay: 0.25,
-    onRetry: fn ($event) => error_log(sprintf('retry #%d in %.0fms', $event->attempt, $event->delayMs)),
-    onError: fn ($error) => error_log(sprintf('terminal: %s', $error->errorCode)),
-);
-```
+<Code code={configuration} lang="php" />
 
 ## See also
 - [Authentication](../authentication/)

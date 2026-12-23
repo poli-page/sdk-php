@@ -10,8 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The pages whose PHP snippets are files under `examples/`, which
- * {@see \PoliPage\Tests\Contract\ExamplesRunTest} runs. A page embeds its
- * file at build time.
+ * {@see \PoliPage\Tests\Contract\ExamplesRunTest} runs. A page embeds its file
+ * at build time; GitHub cannot embed one, so a README fence repeats the file
+ * named by the comment above it.
  */
 #[CoversNothing]
 final class PagesTest extends TestCase
@@ -21,6 +22,11 @@ final class PagesTest extends TestCase
     private const DOCS = 'docs/src/content/docs/';
 
     private const MDX_PAGES = [
+        'concepts/authentication.mdx',
+        'concepts/configuration.mdx',
+        'concepts/output-handling.mdx',
+        'concepts/psr-18.mdx',
+        'concepts/render-modes.mdx',
         'getting-started/install.mdx',
         'getting-started/quick-start.mdx',
         'production/cancellation.mdx',
@@ -33,21 +39,25 @@ final class PagesTest extends TestCase
     private const ALLOWED_LINES = [
         'bash' => [
             'composer require poli-page/sdk',
+            'composer require poli-page/sdk guzzlehttp/guzzle',
+            'composer require poli-page/sdk symfony/http-client nyholm/psr7',
+            'composer require poli-page/sdk php-http/curl-client nyholm/psr7',
             'composer require guzzlehttp/guzzle',
             'composer require symfony/http-client nyholm/psr7',
+            'composer install',
             'export POLI_PAGE_API_KEY=pp_sandbox_x',
+            'php examples/demo.php',
         ],
         'json' => [],
         'yaml' => [],
     ];
 
+    /** Fences that are not code: a regex, a class tree. */
+    private const PROSE_LANGUAGES = ['', 'text'];
+
+    private const MARKER = '/^<!-- example: (examples\/[\w\/-]+\.php) -->$/';
+
     private const IMPORT = '/^import (\w+) from \'@examples\/([\w\/-]+\.php)\?raw\';$/m';
-
-    /** How a file of examples/docs/ loads the autoloader of this repository. */
-    private const REPOSITORY_VENDOR = '/../../vendor/';
-
-    /** What a page appends to such a file's name to show the reader's own path. */
-    private const READER_VENDOR = ".replace('/../../vendor/', '/vendor/')";
 
     /** The files a reader runs as they are: each loads the autoloader itself. */
     private const FULL_SCRIPTS = [
@@ -70,12 +80,27 @@ final class PagesTest extends TestCase
         }
     }
 
-    #[DataProvider('mdxPages')]
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function allPages(): iterable
+    {
+        yield 'README.md' => ['README.md'];
+        yield from self::mdxPages();
+    }
+
+    #[DataProvider('allPages')]
     public function testFencesAreLintedOrEmbedded(string $page): void
     {
         foreach (self::fences($page) as $fence) {
             $at = sprintf('%s:%d', $page, $fence['line']);
-            self::assertNotSame('php', $fence['language'], $at . ': embed a file of examples/ instead of an inline php fence');
+            if ($fence['language'] === 'php') {
+                self::assertSame('README.md', $page, $at . ': embed a file of examples/ instead of an inline php fence');
+                continue;
+            }
+            if (in_array($fence['language'], self::PROSE_LANGUAGES, true)) {
+                continue;
+            }
             self::assertArrayHasKey($fence['language'], self::ALLOWED_LINES, $at . ': unexpected fence language');
             foreach ($fence['body'] as $line) {
                 $line = trim($line);
@@ -87,13 +112,31 @@ final class PagesTest extends TestCase
         }
     }
 
+    public function testReadmeFencesRepeatTheirExampleFile(): void
+    {
+        $checked = 0;
+        foreach (self::fences('README.md') as $fence) {
+            if ($fence['language'] !== 'php') {
+                continue;
+            }
+            $at = 'README.md:' . $fence['line'];
+            if (preg_match(self::MARKER, $fence['before'], $marker) !== 1) {
+                self::fail($at . ': no "<!-- example: … -->" above the fence');
+            }
+            // The file loads the autoloader of this repository, the reader's script their own.
+            $shown = str_replace(['/../../vendor/', '/../vendor/'], '/vendor/', self::read($marker[1]));
+            self::assertSame($shown, implode("\n", $fence['body']) . "\n", $at . ': differs from ' . $marker[1]);
+            $checked++;
+        }
+        self::assertGreaterThan(0, $checked);
+    }
+
     #[DataProvider('mdxPages')]
     public function testPageEmbedsExistingFiles(string $page): void
     {
         $text = self::read($page);
         preg_match_all(self::IMPORT, $text, $imports, PREG_SET_ORDER);
-        $embed = '/<Code code=\{(\w+)(?:' . preg_quote(self::READER_VENDOR, '/') . ')?\} lang="php" \/>/';
-        preg_match_all($embed, $text, $embeds);
+        preg_match_all('/<Code code=\{(\w+)\} lang="php" \/>/', $text, $embeds);
 
         self::assertNotSame([], $imports, $page . ' embeds no example');
         self::assertStringContainsString("import { Code } from '@astrojs/starlight/components';", $text);
@@ -107,26 +150,39 @@ final class PagesTest extends TestCase
         );
     }
 
-    #[DataProvider('mdxPages')]
-    public function testPageShowsTheReadersAutoloaderPath(string $page): void
+    /** The files load this repository's autoloader: the site rewrites that line as it embeds them. */
+    public function testSiteShowsTheReadersAutoloaderPath(): void
     {
-        $text = self::read($page);
-        preg_match_all(self::IMPORT, $text, $imports, PREG_SET_ORDER);
-        self::assertNotSame([], $imports, $page . ' embeds no example');
-
-        foreach ($imports as [, $name, $file]) {
-            $loads = str_contains(self::read('examples/' . $file), self::REPOSITORY_VENDOR);
-            $embed = sprintf('<Code code={%s%s} lang="php" />', $name, $loads ? self::READER_VENDOR : '');
-            self::assertStringContainsString($embed, $text, $page . ': ' . $file);
-            self::assertSame(1, substr_count($text, '<Code code={' . $name . ($loads ? '.' : '}')), $page . ': ' . $file);
+        $config = self::read('docs/astro.config.mjs');
+        self::assertStringContainsString('plugins: [readersAutoload]', $config);
+        if (preg_match('#code\.replace\((/.+/)g, \'([^\']+)\'\)#', $config, $rewrite) !== 1) {
+            self::fail('docs/astro.config.mjs: no autoloader rewrite found');
         }
+
+        $checked = 0;
+        foreach (self::MDX_PAGES as $page) {
+            preg_match_all(self::IMPORT, self::read(self::DOCS . $page), $imports);
+            foreach ($imports[2] as $file) {
+                $code = self::read('examples/' . $file);
+                if (!str_contains($code, 'vendor/autoload.php')) {
+                    continue;
+                }
+                self::assertStringContainsString(
+                    "require __DIR__ . '/vendor/autoload.php';",
+                    (string) preg_replace($rewrite[1], $rewrite[2], $code),
+                    $page . ': ' . $file,
+                );
+                $checked++;
+            }
+        }
+        self::assertGreaterThan(0, $checked);
     }
 
     public function testFullScriptsLoadTheAutoloader(): void
     {
         foreach (self::FULL_SCRIPTS as $script) {
             self::assertStringContainsString(
-                "require __DIR__ . '" . self::REPOSITORY_VENDOR . "autoload.php';",
+                "require __DIR__ . '/../../vendor/autoload.php';",
                 self::read('examples/docs/' . $script . '.php'),
                 $script . '.php',
             );
@@ -135,7 +191,8 @@ final class PagesTest extends TestCase
 
     public function testEveryDocsExampleIsOnAPage(): void
     {
-        $used = [];
+        preg_match_all('/^<!-- example: examples\/(docs\/[\w-]+\.php) -->$/m', self::read('README.md'), $markers);
+        $used = $markers[1];
         foreach (self::MDX_PAGES as $page) {
             preg_match_all(self::IMPORT, self::read(self::DOCS . $page), $imports);
             $used = [...$used, ...$imports[2]];
@@ -149,17 +206,21 @@ final class PagesTest extends TestCase
     /** A `catch` branch no test reaches still has to name a class of the SDK. */
     public function testDocsExamplesImportNamesTheSdkHas(): void
     {
+        $checked = 0;
         foreach (self::docsExamples() as $path) {
             $code = self::read('examples/docs/' . basename($path));
             preg_match_all('/^use (function )?(PoliPage\\\\[\w\\\\]+);$/m', $code, $uses, PREG_SET_ORDER);
-            self::assertNotSame([], $uses, basename($path) . ': no PoliPage import found');
+            // A fragment may import nothing, but no `use` of the SDK may escape the pattern.
+            self::assertCount((int) preg_match_all('/^use .*PoliPage/m', $code), $uses, basename($path));
             foreach ($uses as [, $function, $name]) {
                 self::assertTrue(
                     $function === '' ? class_exists($name) : function_exists($name),
                     basename($path) . ': the SDK has no ' . $name,
                 );
+                $checked++;
             }
         }
+        self::assertGreaterThan(0, $checked);
     }
 
     /**
@@ -184,7 +245,7 @@ final class PagesTest extends TestCase
     }
 
     /**
-     * @return list<array{language: string, line: int, body: list<string>}>
+     * @return list<array{language: string, line: int, before: string, body: list<string>}>
      */
     private static function fences(string $page): array
     {
@@ -194,7 +255,7 @@ final class PagesTest extends TestCase
             if (preg_match('/^\s*(`{3,}|~{3,})\s*([\w+-]*)/', $lines[$i], $open) !== 1) {
                 continue;
             }
-            $fence = ['language' => strtolower($open[2]), 'line' => $i + 1, 'body' => []];
+            $fence = ['language' => strtolower($open[2]), 'line' => $i + 1, 'before' => $lines[$i - 1] ?? '', 'body' => []];
             for ($i++; $i < count($lines) && !str_starts_with(ltrim($lines[$i]), $open[1]); $i++) {
                 $fence['body'][] = $lines[$i];
             }

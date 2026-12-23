@@ -46,14 +46,18 @@ final class ExamplesRunTest extends TestCase
     {
         yield 'quick start' => ['docs/quick-start.php', ['cases' => [self::RENDER]]];
         yield 'quick start, saved' => ['docs/quick-start-save.php', ['cases' => [self::RENDER], 'files' => ['welcome.pdf']]];
+        yield 'quick start to a file' => ['docs/quick-start-to-file.php', ['cases' => [self::RENDER], 'files' => ['welcome.pdf']]];
         yield 'render->pdf' => ['render-pdf.php', ['cases' => [self::RENDER], 'files' => ['invoice.pdf']]];
         yield 'render->pdfStream' => ['render-pdf-stream.php', ['cases' => ['render.pdf-stream.ok'], 'files' => ['invoice.pdf']]];
         yield 'renderToFile' => ['render-to-file.php', [
             'cases' => [self::RENDER], 'files' => ['invoices/INV-001.pdf'], 'stdout' => ['wrote ./invoices/INV-001.pdf'],
         ]];
+        yield 'renderToFile fragment' => ['docs/output-to-file.php', ['cases' => [self::RENDER], 'files' => ['out.pdf']]];
         yield 'render->document' => ['render-document.php', [
             'cases' => [self::DOCUMENT, self::DOWNLOAD], 'files' => ['invoice.pdf'], 'stdout' => ['stored: ' . self::ID],
         ]];
+        yield 'document lifetime' => ['docs/document-lifetime.php', ['cases' => [self::DOCUMENT, self::DOWNLOAD], 'files' => ['out.pdf']]];
+        yield 'render options' => ['docs/render-options.php', ['cases' => [self::RENDER]]];
         yield 'render->preview' => ['render-preview.php', [
             'cases' => ['render.preview.ok'], 'files' => ['invoice.html'], 'stdout' => ['pages: 2'],
         ]];
@@ -76,6 +80,13 @@ final class ExamplesRunTest extends TestCase
         yield 'documents->delete' => ['documents-delete.php', [
             'cases' => ['documents.delete.ok'], 'argument' => self::ID, 'stdout' => ['deleted ' . self::ID],
         ]];
+        yield 'stored documents' => ['docs/stored-documents.php', [
+            'cases' => [self::DOCUMENT, 'documents.get.ok', self::DOWNLOAD, 'documents.thumbnails.ok', 'documents.delete.ok'],
+            'stdout' => ['update INV-001: ' . self::ID],
+        ]];
+        yield 'document integrity' => ['docs/document-integrity.php', [
+            'cases' => ['documents.proof.ok', 'documents.verify.ok'], 'stdout' => [self::ID . ' available'],
+        ]];
         yield 'auth->whoami' => ['auth-whoami.php', ['cases' => ['auth.whoami.ok'], 'stdout' => ['organization: Acme (acme)']]];
         yield 'demo' => ['demo.php', [
             'cases' => [
@@ -88,9 +99,6 @@ final class ExamplesRunTest extends TestCase
         ]];
 
         yield 'install' => ['docs/install.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
-        yield 'logger' => ['docs/logger.php', [
-            'cases' => self::HOOKED, 'renders' => 2, 'stderr' => ['polipage.WARNING', 'polipage.ERROR'],
-        ]];
 
         yield 'per-call timeout' => ['docs/timeout.php', ['cases' => [self::RENDER]]];
         yield 'Guzzle timeouts' => ['docs/guzzle-timeouts.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
@@ -114,6 +122,70 @@ final class ExamplesRunTest extends TestCase
         yield 'no retries' => ['docs/no-retries.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
         yield 'idempotency key' => ['docs/idempotency-key.php', ['cases' => [self::RENDER]]];
         yield 'retries' => ['docs/retries.php', ['cases' => ['retry.after.zero', self::DOWNLOAD]]];
+
+        yield 'client' => ['docs/client.php', [
+            'cases' => [self::DOCUMENT], 'renders' => 1, 'stdout' => ['rendered: ' . self::ID],
+        ]];
+        yield 'custom base URL' => ['docs/custom-base-url.php', []];
+        yield 'base URL from the environment' => ['docs/authentication.php', [
+            'cases' => [self::DOCUMENT], 'renders' => 1, 'stdout' => ['rendered: ' . self::ID],
+        ]];
+        // Its `baseUrl` is written out: constructed only, so nothing leaves the machine.
+        yield 'client options' => ['docs/client-options.php', []];
+        yield 'explicit wiring' => ['docs/explicit-wiring.php', [
+            'cases' => [self::DOCUMENT], 'renders' => 1, 'stdout' => ['rendered: ' . self::ID],
+        ]];
+        // Its own mock answers: the request never reaches this one.
+        yield 'mock client' => ['docs/mock-client.php', ['stdout' => ['doc_123: 1 page']]];
+        yield 'PSR-18 client' => ['docs/psr-18.php', ['cases' => [self::RENDER]]];
+
+        yield 'configuration hooks' => ['docs/configuration.php', [
+            'cases' => self::HOOKED, 'renders' => 2, 'stderr' => ['retry #2 in 0ms', 'terminal: INVALID_API_KEY'],
+        ]];
+        yield 'logger' => ['docs/logger.php', [
+            'cases' => self::HOOKED, 'renders' => 2, 'stderr' => ['polipage.WARNING', 'polipage.ERROR'],
+        ]];
+        yield 'hooks' => ['docs/hooks.php', [
+            'cases' => self::HOOKED, 'renders' => 2,
+            'stdout' => ['warning: retry 2 after 0ms: PUBLISH_IN_PROGRESS', 'captured: INVALID_API_KEY'],
+        ]];
+
+        yield 'error handling: success' => ['docs/error-handling.php', ['cases' => [self::RENDER]]];
+        yield 'error handling: 401' => ['docs/error-handling.php', [
+            'cases' => ['error.render.document.401.invalid-api-key'], 'stdout' => ['return: refreshCredentials'],
+        ]];
+        yield 'error handling: 429' => ['docs/error-handling.php', [
+            'cases' => ['retry.quota.not-retried'], 'stdout' => ['return: queueForLater'],
+        ]];
+        yield 'error handling: 400' => ['docs/error-handling.php', [
+            'cases' => ['error.render.document.400.validation-error'], 'stderr' => ['bad input: VALIDATION_ERROR'],
+        ]];
+        yield 'error handling: network' => ['docs/error-handling.php', [
+            'cases' => ['network.drop'], 'stderr' => ['network / timeout: Network request failed'],
+        ]];
+        yield 'error handling: other' => ['docs/error-handling.php', [
+            'cases' => [self::NOT_FOUND],
+            'stderr' => ['poli error: TEMPLATE_NOT_FOUND status=404'], 'fails' => true,
+        ]];
+        yield 'error predicates' => ['docs/error-predicates.php', []];
+        yield 'error codes: success' => ['docs/error-codes.php', ['cases' => [self::DOCUMENT]]];
+        yield 'error codes: payment grace' => ['docs/error-codes.php', [
+            'cases' => ['error.render.document.403.organization-payment-grace'],
+            'stdout' => ['return: showBanner: Subscription has unpaid invoices.'],
+        ]];
+        yield 'error codes: cancelled' => ['docs/error-codes.php', [
+            'cases' => ['error.render.document.403.organization-cancelled'],
+            'stdout' => ['return: showBanner: Subscription cancelled'],
+        ]];
+        yield 'error codes: not found' => ['docs/error-codes.php', [
+            'cases' => ['error.documents.get.404.document-not-found'], 'stdout' => ['return: show404'],
+        ]];
+        yield 'error codes: gone' => ['docs/error-codes.php', [
+            'cases' => ['error.documents.get.410.document-gone'], 'stdout' => ['return: show410'],
+        ]];
+        yield 'error codes: other' => ['docs/error-codes.php', [
+            'cases' => [self::NOT_FOUND], 'stderr' => ['TEMPLATE_NOT_FOUND'], 'fails' => true,
+        ]];
     }
 
     protected function setUp(): void
