@@ -20,6 +20,10 @@ import { rehypeInlineCodeBreaks } from './src/preset/theme/inline-code-breaks.js
 // shared CSS path (`@preset/styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
 
+// The pages show the PHP files of the repository's `examples/`, which the test
+// suite runs: `import quickStart from '@examples/docs/quick-start.php?raw'`.
+const examplesRoot = fileURLToPath(new URL('../examples', import.meta.url));
+
 // The site has no home page (`/` redirects to Install), so `index.mdx` is not a
 // required page. Filter it out of the profile before the lint is built; the
 // preset itself stays untouched.
@@ -38,7 +42,7 @@ export default defineConfig({
   redirects: { '/': '/sdk-php/getting-started/install/' },
   vite: {
     resolve: {
-      alias: { '@preset': presetRoot },
+      alias: { '@preset': presetRoot, '@examples': examplesRoot },
     },
   },
   markdown: {
