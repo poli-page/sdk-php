@@ -4,6 +4,9 @@ description: How the Poli Page PHP SDK surfaces failures and how to handle each 
 ---
 
 import ErrorTable from '@preset/components/ErrorTable.astro';
+import { Code } from '@astrojs/starlight/components';
+import exception from '@examples/docs/exception.php?raw';
+import rateLimit from '@examples/docs/rate-limit.php?raw';
 
 Every failure thrown by the SDK is a `PoliPage\PoliPageException` (which extends `RuntimeException`). The `errorCode` property tells you what went wrong; the `requestId` property is what to quote when filing a support ticket. Specialized subclasses under `PoliPage\Exception\*` let you `catch` by HTTP status family.
 
@@ -11,21 +14,7 @@ The predicates read `status` and `errorCode`, the same in every Poli Page SDK: `
 
 ## The exception class
 
-```php
-use PoliPage\PoliPageException;
-use PoliPage\RenderInput;
-
-try {
-    $client->render->pdf(new RenderInput(
-        project: 'billing',
-        template: 'invoice',
-        data: ['invoiceNumber' => 'INV-001'],
-    ));
-} catch (PoliPageException $e) {
-    error_log(sprintf('%s %s — %s', $e->errorCode, $e->requestId ?? '', $e->getMessage()));
-    throw $e;
-}
-```
+<Code code={exception} lang="php" />
 
 ## SDK-internal codes
 
@@ -83,33 +72,7 @@ The full list of API codes lives in [the reference](../../reference/errors/).
 
 ## Example
 
-```php
-<?php
-
-require __DIR__ . '/vendor/autoload.php';
-
-use PoliPage\Exception\RateLimitException;
-use PoliPage\PoliPage;
-use PoliPage\PoliPageException;
-use PoliPage\RenderInput;
-
-$client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
-
-try {
-    $pdf = $client->render->pdf(new RenderInput(
-        project: 'billing',
-        template: 'invoice',
-        data: ['invoiceNumber' => 'INV-001'],
-    ));
-} catch (RateLimitException $e) {
-    // RATE_LIMIT_EXCEEDED outlasted the retries, or QUOTA_EXCEEDED /
-    // OVERAGE_CAP_EXCEEDED, which the SDK never retries: queue the job for later.
-    sleep(30);
-    throw $e;
-} catch (PoliPageException $e) {
-    throw $e;
-}
-```
+<Code code={rateLimit} lang="php" />
 
 ## See also
 - [Retries and idempotency](../retries-and-idempotency/)

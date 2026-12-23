@@ -27,6 +27,7 @@ declare(strict_types=1);
  *
  * Reads POLI_PAGE_API_KEY and the optional POLI_PAGE_BASE_URL from the
  * environment or the repo-root `.env`; prompts for a key when neither has one.
+ * POLI_PAGE_OUTPUT_DIR, when set, replaces `examples/output/`.
  *
  * The SDK auto-discovers `symfony/http-client` via php-http/discovery (it's
  * in this project's `require-dev`); in your own application install any
@@ -53,7 +54,7 @@ use function PoliPage\Examples\step;
 use function PoliPage\Examples\yellow;
 use function PoliPage\renderToFile;
 
-const OUT_DIR = __DIR__ . '/output';
+define('OUT_DIR', getenv('POLI_PAGE_OUTPUT_DIR') ?: __DIR__ . '/output');
 const TOTAL_STEPS = 9;
 
 if (!is_dir(OUT_DIR) && !mkdir(OUT_DIR, 0o755, true) && !is_dir(OUT_DIR)) {

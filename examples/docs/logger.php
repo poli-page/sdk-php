@@ -5,7 +5,7 @@ use Monolog\Logger;
 use PoliPage\PoliPage;
 
 $logger = new Logger('polipage');
-$logger->pushHandler(new StreamHandler('php://stderr', Logger::DEBUG));
+$logger->pushHandler(new StreamHandler('php://stderr'));
 
 $client = new PoliPage(
     apiKey: $_ENV['POLI_PAGE_API_KEY'],

@@ -3,6 +3,11 @@ title: Retries and idempotency
 description: How the SDK retries transient failures, and what its Idempotency-Key does and does not guarantee.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import noRetries from '@examples/docs/no-retries.php?raw';
+import idempotencyKey from '@examples/docs/idempotency-key.php?raw';
+import retries from '@examples/docs/retries.php?raw';
+
 The Poli Page PHP SDK retries transient failures automatically. Every POST carries an `Idempotency-Key` that stays the same across the retries of one call. The API does not deduplicate on it, so a retried render can store a second document (see [Idempotency](#idempotency)).
 
 ## Default retry policy
@@ -24,12 +29,7 @@ The SDK's retries are the only resends. With Guzzle or Symfony HttpClient, a POS
 
 Set `maxRetries: 0` on the constructor to disable retries entirely.
 
-```php
-$client = new PoliPage(
-    apiKey: $_ENV['POLI_PAGE_API_KEY'],
-    maxRetries: 0,
-);
-```
+<Code code={noRetries} lang="php" />
 
 ## Idempotency
 
@@ -39,16 +39,7 @@ The API does not deduplicate on this header. Every `POST /v1/render` that reache
 
 You can supply your own key via the input's `idempotencyKey` parameter, for example to correlate a call in your logs; it is sent as is on every attempt of that call:
 
-```php
-use PoliPage\RenderInput;
-
-$pdf = $client->render->pdf(new RenderInput(
-    project: 'billing',
-    template: 'invoice',
-    data: ['invoiceNumber' => 'INV-001'],
-    idempotencyKey: 'invoice-INV-001-v1',
-));
-```
+<Code code={idempotencyKey} lang="php" />
 
 Two calls with the same key are still two renders: each stores its own document.
 
@@ -56,26 +47,7 @@ The key is sent as an HTTP header, so it must be a valid header value. A key wit
 
 ## Example
 
-```php
-<?php
-
-require __DIR__ . '/vendor/autoload.php';
-
-use PoliPage\PoliPage;
-use PoliPage\RenderInput;
-
-$client = new PoliPage(
-    apiKey: $_ENV['POLI_PAGE_API_KEY'],
-    maxRetries: 4,
-    retryDelay: 0.25,
-);
-
-$pdf = $client->render->pdf(new RenderInput(
-    project: 'billing',
-    template: 'invoice',
-    data: ['invoiceNumber' => 'INV-001', 'total' => 1280],
-));
-```
+<Code code={retries} lang="php" />
 
 ## See also
 - [Errors](../errors/)

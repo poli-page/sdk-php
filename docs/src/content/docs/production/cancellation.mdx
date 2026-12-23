@@ -3,22 +3,18 @@ title: Cancellation
 description: How the PHP SDK handles request deadlines and where cancellation fits in.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import timeout from '@examples/docs/timeout.php?raw';
+import guzzleTimeouts from '@examples/docs/guzzle-timeouts.php?raw';
+import cancellation from '@examples/docs/cancellation.php?raw';
+
 PHP has no language-level cancellation primitive equivalent to Node's `AbortSignal` or Go's `context.Context`. The SDK gives you two related controls instead: per-request **timeouts** and the underlying HTTP client's own cancellation surface (if any).
 
 ## Per-request timeouts
 
 Every render and document method accepts a per-call timeout in seconds. It bounds each attempt, and the SDK applies it per request with Guzzle and Symfony HTTP Client; with another PSR-18 client, set the timeout on the client you inject:
 
-```php
-use PoliPage\RenderInput;
-
-$pdf = $client->render->pdf(new RenderInput(
-    project: 'billing',
-    template: 'invoice',
-    data: ['invoiceNumber' => 'INV-001'],
-    timeout: 5.0,
-));
-```
+<Code code={timeout} lang="php" />
 
 When the deadline trips on an API call, the SDK raises a `PoliPage\Exception\TimeoutException` (which extends `ConnectionException`) with the message `Request timed out after <ms>ms`. Timeouts are retried up to `maxRetries` times.
 
@@ -28,47 +24,13 @@ The same timeout bounds the presigned-URL download: the whole download for `rend
 
 If you inject a Guzzle client and orchestrate your own promise-based pipeline, Guzzle's `request_options` give you the underlying control:
 
-```php
-use GuzzleHttp\Client as GuzzleClient;
-
-$http = new GuzzleClient([
-    'timeout' => 5.0,
-    'connect_timeout' => 2.0,
-]);
-
-$client = new PoliPage(
-    apiKey: $_ENV['POLI_PAGE_API_KEY'],
-    httpClient: $http,
-);
-```
+<Code code={guzzleTimeouts} lang="php" />
 
 The SDK does not expose a public hook to abort an in-flight call from another thread or signal handler. If you need that, do it at the HTTP layer.
 
 ## Example
 
-```php
-<?php
-
-require __DIR__ . '/vendor/autoload.php';
-
-use PoliPage\Exception\TimeoutException;
-use PoliPage\PoliPage;
-use PoliPage\RenderInput;
-
-$client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
-
-try {
-    $pdf = $client->render->pdf(new RenderInput(
-        project: 'billing',
-        template: 'invoice',
-        data: ['invoiceNumber' => 'INV-001'],
-        timeout: 10.0,
-    ));
-} catch (TimeoutException $e) {
-    error_log('render timed out: ' . $e->getMessage());
-    throw $e;
-}
-```
+<Code code={cancellation} lang="php" />
 
 ## See also
 - [Configuration](../../concepts/configuration/)

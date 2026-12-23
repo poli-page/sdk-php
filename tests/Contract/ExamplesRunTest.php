@@ -27,6 +27,8 @@ final class ExamplesRunTest extends TestCase
 
     private const DOCUMENT = 'render.document.ok';
 
+    private const NOT_FOUND = 'error.render.document.404.template-not-found';
+
     private const HOOKED = ['retry.after.zero', 'error.render.document.401.invalid-api-key'];
 
     private string $cwd = '';
@@ -43,6 +45,7 @@ final class ExamplesRunTest extends TestCase
     public static function examples(): iterable
     {
         yield 'quick start' => ['docs/quick-start.php', ['cases' => [self::RENDER]]];
+        yield 'quick start, saved' => ['docs/quick-start-save.php', ['cases' => [self::RENDER], 'files' => ['welcome.pdf']]];
         yield 'quick start to a file' => ['docs/quick-start-to-file.php', ['cases' => [self::RENDER], 'files' => ['welcome.pdf']]];
         yield 'render->pdf' => ['render-pdf.php', ['cases' => [self::RENDER], 'files' => ['invoice.pdf']]];
         yield 'render->pdfStream' => ['render-pdf-stream.php', ['cases' => ['render.pdf-stream.ok'], 'files' => ['invoice.pdf']]];
@@ -92,7 +95,33 @@ final class ExamplesRunTest extends TestCase
                 'error.render.document.404.template-not-found',
             ],
             'stdout' => ['TEMPLATE_NOT_FOUND', 'All steps completed.'],
+            'files' => ['render.pdf', 'stream.pdf', 'file.pdf'],
         ]];
+
+        yield 'install' => ['docs/install.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
+
+        yield 'per-call timeout' => ['docs/timeout.php', ['cases' => [self::RENDER]]];
+        yield 'Guzzle timeouts' => ['docs/guzzle-timeouts.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
+        yield 'cancellation' => ['docs/cancellation.php', ['cases' => [self::RENDER]]];
+
+        yield 'exception: success' => ['docs/exception.php', ['cases' => [self::RENDER]]];
+        yield 'exception: rethrown' => ['docs/exception.php', [
+            'cases' => [self::NOT_FOUND], 'stderr' => ['TEMPLATE_NOT_FOUND req_'], 'fails' => true,
+        ]];
+        yield 'rate limit: success' => ['docs/rate-limit.php', ['cases' => [self::RENDER]]];
+        // The RateLimitException branch sleeps 30 s: only the other one runs here.
+        yield 'rate limit: other error' => ['docs/rate-limit.php', ['cases' => [self::NOT_FOUND], 'fails' => true]];
+
+        yield 'observability: retry' => ['docs/observability.php', [
+            'cases' => ['retry.after.zero', self::DOWNLOAD], 'stderr' => ['retry #2 in'],
+        ]];
+        yield 'observability: terminal error' => ['docs/observability.php', [
+            'cases' => ['error.render.document.401.invalid-api-key'], 'stderr' => ['✗ INVALID_API_KEY'], 'fails' => true,
+        ]];
+
+        yield 'no retries' => ['docs/no-retries.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
+        yield 'idempotency key' => ['docs/idempotency-key.php', ['cases' => [self::RENDER]]];
+        yield 'retries' => ['docs/retries.php', ['cases' => ['retry.after.zero', self::DOWNLOAD]]];
 
         yield 'client' => ['docs/client.php', [
             'cases' => [self::DOCUMENT], 'renders' => 1, 'stdout' => ['rendered: ' . self::ID],
@@ -135,7 +164,7 @@ final class ExamplesRunTest extends TestCase
             'cases' => ['network.drop'], 'stderr' => ['network / timeout: Network request failed'],
         ]];
         yield 'error handling: other' => ['docs/error-handling.php', [
-            'cases' => ['error.render.document.404.template-not-found'],
+            'cases' => [self::NOT_FOUND],
             'stderr' => ['poli error: TEMPLATE_NOT_FOUND status=404'], 'fails' => true,
         ]];
         yield 'error predicates' => ['docs/error-predicates.php', []];
@@ -155,7 +184,7 @@ final class ExamplesRunTest extends TestCase
             'cases' => ['error.documents.get.410.document-gone'], 'stdout' => ['return: show410'],
         ]];
         yield 'error codes: other' => ['docs/error-codes.php', [
-            'cases' => ['error.render.document.404.template-not-found'], 'stderr' => ['TEMPLATE_NOT_FOUND'], 'fails' => true,
+            'cases' => [self::NOT_FOUND], 'stderr' => ['TEMPLATE_NOT_FOUND'], 'fails' => true,
         ]];
     }
 
@@ -208,6 +237,8 @@ final class ExamplesRunTest extends TestCase
                 'POLI_PAGE_API_KEY' => 'pp_sandbox_' . str_repeat('0', 32),
                 'POLI_PAGE_BASE_URL' => $mock->origin,
                 'NO_COLOR' => '1',
+                // The demo writes beside itself unless told otherwise.
+                'POLI_PAGE_OUTPUT_DIR' => $this->cwd,
             ],
         );
         self::assertIsResource($process);

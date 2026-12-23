@@ -3,6 +3,9 @@ title: Install
 description: How to install the Poli Page PHP SDK with Composer.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import install from '@examples/docs/install.php?raw';
+
 The Poli Page PHP SDK ships as `poli-page/sdk` on Packagist. It targets PHP 8.3 or later and integrates with any PSR-18 HTTP client (Guzzle, Symfony HTTP Client, etc.).
 
 ## Install with Composer
@@ -27,15 +30,7 @@ The SDK targets PHP 8.3 and is tested against 8.3 and 8.4 on Linux, macOS, and W
 
 ## Example
 
-```php
-<?php
-
-require __DIR__ . '/vendor/autoload.php';
-
-use PoliPage\PoliPage;
-
-$client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
-```
+<Code code={install} lang="php" />
 
 ## See also
 - [Quick start](../quick-start/)
