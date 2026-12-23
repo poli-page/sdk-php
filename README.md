@@ -42,7 +42,12 @@ Requires PHP 8.3 or later.
 
 ### Render the `getting-started` template
 
+<!-- example: examples/docs/quick-start.php -->
 ```php
+<?php
+
+require __DIR__ . '/vendor/autoload.php';
+
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
 
@@ -60,19 +65,38 @@ Every Poli Page organization gets a `getting-started` project, published into it
 
 There is no version to pick: a render uses the project's copy published in the key's environment. For your own templates, publish the project to the key's environment, then swap the slugs:
 
+<!-- example: examples/render-pdf.php -->
 ```php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/vendor/autoload.php';
+
+use PoliPage\PoliPage;
+use PoliPage\RenderInput;
+
+$client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
+
 $pdf = $client->render->pdf(new RenderInput(
     project: 'billing',
     template: 'invoice',
     data: ['invoiceNumber' => 'INV-001', 'total' => 1280],
 ));
+
+file_put_contents('./invoice.pdf', $pdf);
 ```
 
 To preview a template or try inline HTML, use the playground at [play.poli.page](https://play.poli.page): the API renders only published templates.
 
 ### Write a PDF to disk
 
+<!-- example: examples/docs/quick-start-to-file.php -->
 ```php
+<?php
+
+require __DIR__ . '/vendor/autoload.php';
+
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
 
@@ -119,20 +143,38 @@ See `examples/demo.php` for the annotated source.
 
 ### Stream — for large PDFs or piping to S3 / HTTP responses
 
+<!-- example: examples/render-pdf-stream.php -->
 ```php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/vendor/autoload.php';
+
+use PoliPage\PoliPage;
+use PoliPage\RenderInput;
+
+$client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
+
 $stream = $client->render->pdfStream(new RenderInput(
     project: 'billing',
     template: 'invoice',
-    data: ['invoiceNumber' => 'INV-001'],
+    data: ['invoiceNumber' => 'INV-001', 'total' => 1280],
 ));
-// $stream is a PSR-7 StreamInterface
 
-$file = fopen('invoice.pdf', 'wb');
-while (!$stream->eof()) {
-    fwrite($file, $stream->read(8192));
+$out = fopen('./invoice.pdf', 'wb');
+try {
+    while (!$stream->eof()) {
+        $chunk = $stream->read(8192);
+        if ($chunk === '') {
+            break;
+        }
+        fwrite($out, $chunk);
+    }
+} finally {
+    fclose($out);
+    $stream->close();
 }
-fclose($file);
-$stream->close();
 ```
 
 Any PSR-7-aware destination works — write to a file, an HTTP response body, or an S3 multipart upload that accepts a stream. Read the PSR-7 stream itself: a PHP stream resource made from it with guzzlehttp/psr7 3.x's `StreamWrapper` cannot report a failed download, so a copy from it can come out short without an error.
@@ -141,7 +183,11 @@ Any PSR-7-aware destination works — write to a file, an HTTP response body, or
 
 Every render produces a stored document, accessible via `documentId` for later download or thumbnails. `render->pdf` and `render->pdfStream` are conveniences that chain a presigned-URL fetch internally to return bytes; `render->document` returns just the descriptor (skip the auto-download when you'll fetch the bytes later).
 
+<!-- example: examples/docs/stored-documents.php -->
 ```php
+<?php
+
+use PoliPage\RenderInput;
 use PoliPage\RenderMetadata;
 use PoliPage\ThumbnailOptions;
 
@@ -177,7 +223,10 @@ The presigned URL has a 15-minute TTL. If `downloadPdf()` fails with `errorCode:
 
 Every stored document records the SHA-256 of its PDF: `$doc->sha256` on the descriptor (`null` when the API sent none). To show that a PDF is the one Poli Page generated, or to find where it came from:
 
+<!-- example: examples/docs/document-integrity.php -->
 ```php
+<?php
+
 // The proof of a document's generation, and the same payload signed by Poli Page.
 $result = $client->documents->proof($doc->documentId);
 // $result->proof->hashes->pdfSha256, $result->proof->document->state, ..., $result->jws
@@ -234,7 +283,12 @@ Every key hits the same endpoint (`https://api.poli.page`). Standard and service
 
 Construct via the static factory for the common case, or use the named-argument constructor when you want to override anything:
 
+<!-- example: examples/docs/client-options.php -->
 ```php
+<?php
+
+use PoliPage\PoliPage;
+
 // Static factory — uses every default.
 $client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
 
@@ -268,18 +322,25 @@ Per-call overrides live on the input object itself: pass `timeout:` and/or `idem
 
 The SDK ships a small exception hierarchy under `PoliPage\Exception`, all rooted in `PoliPageException`. Idiomatic PHP usage is `catch` by subclass:
 
+<!-- example: examples/docs/error-handling.php -->
 ```php
-use PoliPage\PoliPage;
-use PoliPage\PoliPageException;
+<?php
+
 use PoliPage\Exception\AuthenticationException;
 use PoliPage\Exception\BadRequestException;
 use PoliPage\Exception\ConnectionException;
 use PoliPage\Exception\RateLimitException;
+use PoliPage\PoliPageException;
+use PoliPage\RenderInput;
 
 try {
-    $pdf = $client->render->pdf(new RenderInput(...));
+    $pdf = $client->render->pdf(new RenderInput(
+        project: 'billing',
+        template: 'invoice',
+        data: ['invoiceNumber' => 'INV-001'],
+    ));
 } catch (AuthenticationException $e) {
-    return refreshCredentials();                 // 401 / 403
+    return refreshCredentials();                 // 401
 } catch (RateLimitException $e) {
     return queueForLater();                      // 429 after retries exhausted
 } catch (BadRequestException $e) {
@@ -312,7 +373,10 @@ PoliPageException                      (base, extends \RuntimeException)
 
 Predicate helpers are kept for spec parity across SDK languages. They read `status` and `errorCode`, so a `DOWNLOAD_FAILED` with the storage's 403 is an auth error:
 
+<!-- example: examples/docs/error-predicates.php -->
 ```php
+<?php
+
 if ($e->isAuthError())       { /* status 401 or 403 */ }
 if ($e->isRateLimitError())  { /* status 429 */ }
 if ($e->isValidationError()) { /* status 400 */ }
@@ -324,9 +388,19 @@ if ($e->isRetryable())       { /* 5xx, 429, network, timeout — SDK already ret
 
 For lifecycle and billing failures, route the user to actionable messages rather than treating them as opaque errors:
 
+<!-- example: examples/docs/error-codes.php -->
 ```php
+<?php
+
+use PoliPage\PoliPageException;
+use PoliPage\RenderInput;
+
 try {
-    $doc = $client->render->document(new RenderInput(...));
+    $doc = $client->render->document(new RenderInput(
+        project: 'billing',
+        template: 'invoice',
+        data: ['invoiceNumber' => 'INV-001'],
+    ));
 } catch (PoliPageException $e) {
     if ($e->errorCode === PoliPageException::ORGANIZATION_PAYMENT_GRACE) {
         return showBanner('Subscription has unpaid invoices.');
@@ -361,9 +435,13 @@ PSR-18 does not standardise per-request timeouts, so the SDK applies the value t
 
 ### PSR-3 logger (`logger:` constructor argument)
 
+<!-- example: examples/docs/logger.php -->
 ```php
-use Monolog\Logger;
+<?php
+
 use Monolog\Handler\StreamHandler;
+use Monolog\Logger;
+use PoliPage\PoliPage;
 
 $logger = new Logger('polipage');
 $logger->pushHandler(new StreamHandler('php://stderr', Logger::DEBUG));
@@ -380,13 +458,17 @@ Works with Laravel's `Log` facade, Symfony's `LoggerInterface` autowiring, Monol
 
 Hooks fire at well-defined points; they are sync, optional, and never break the request:
 
+<!-- example: examples/docs/hooks.php -->
 ```php
+<?php
+
 use PoliPage\Events\RetryEvent;
+use PoliPage\PoliPage;
 use PoliPage\PoliPageException;
 
 $client = new PoliPage(
     apiKey: $_ENV['POLI_PAGE_API_KEY'],
-    onRetry: fn(RetryEvent $e) => $log->warn(
+    onRetry: fn(RetryEvent $e) => $log->warning(
         "retry {$e->attempt} after {$e->delayMs}ms: {$e->reason->errorCode}",
     ),
     onError: fn(PoliPageException $e) => $sentry->capture($e),

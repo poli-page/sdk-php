@@ -20,6 +20,20 @@ import { rehypeInlineCodeBreaks } from './src/preset/theme/inline-code-breaks.js
 // shared CSS path (`@preset/styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
 
+// The pages show the PHP files of the repository's `examples/`, which the test
+// suite runs: `import quickStart from '@examples/docs/quick-start.php?raw'`.
+const examplesRoot = fileURLToPath(new URL('../examples', import.meta.url));
+
+// The files load the autoloader from inside this repository; the page shows the
+// line of a script at the root of the reader's project.
+const readersAutoload = {
+  name: 'readers-autoload',
+  transform(code, id) {
+    if (!id.endsWith('.php?raw')) return;
+    return { code: code.replace(/\/(\.\.\/)+vendor\/autoload\.php/g, '/vendor/autoload.php'), map: null };
+  },
+};
+
 // The site has no home page (`/` redirects to Install), so `index.mdx` is not a
 // required page. Filter it out of the profile before the lint is built; the
 // preset itself stays untouched.
@@ -37,8 +51,9 @@ export default defineConfig({
   // The site has no home page: `/` opens on the Install page.
   redirects: { '/': '/sdk-php/getting-started/install/' },
   vite: {
+    plugins: [readersAutoload],
     resolve: {
-      alias: { '@preset': presetRoot },
+      alias: { '@preset': presetRoot, '@examples': examplesRoot },
     },
   },
   markdown: {
