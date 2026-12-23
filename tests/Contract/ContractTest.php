@@ -33,6 +33,9 @@ use PoliPage\PoliPageException;
  * compares the ids that passed with the contract's. A case that requires
  * cancellation is left out unless `policy.cancellationSdks` lists this SDK.
  *
+ * `testCensus` runs the contract's {@see Census}: the SDK has every method,
+ * param and error code of the contract, and no other.
+ *
  * Locally: `POLI_CONTRACT=/path/to/contract.json composer test`. Without it
  * the contract tests fail.
  */
@@ -146,6 +149,35 @@ final class ContractTest extends TestCase
         $this->expectExceptionMessage('call duration');
 
         self::assertCallDuration(self::syntheticCase(['minCallMs' => 150]), 149);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, array{string, string}>, list<string>}>
+     */
+    public static function censusRuns(): iterable
+    {
+        yield 'this SDK' => [[], []];
+        yield 'a fake public method' => [
+            ['src/Render.php' => [
+                'private static function requireProject(',
+                'public function fakeMethod(): void {} private static function requireProject(',
+            ]],
+            ['Render: extra method render.fakeMethod'],
+        ];
+    }
+
+    /**
+     * @param array<string, array{string, string}> $edits
+     * @param list<string>                         $problems
+     */
+    #[DataProvider('censusRuns')]
+    public function testCensus(array $edits, array $problems): void
+    {
+        $this->contract();
+        $result = Census::run((string) getenv('POLI_CONTRACT'), $edits);
+
+        self::assertSame($problems, $result['problems'], $result['errors']);
+        self::assertSame($problems === [] ? 0 : 1, $result['status'], $result['errors']);
     }
 
     public function testSdkMessagesMatchThePolicy(): void
