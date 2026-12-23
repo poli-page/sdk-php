@@ -7,6 +7,7 @@ namespace PoliPage\Tests\Contract;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\SkippedTest;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Exception\ConnectionException;
 use PoliPage\Exception\InvalidResponseException;
@@ -28,13 +29,12 @@ use PoliPage\PoliPageException;
  * (`expect.minCallMs`) on the test's `hrtime()` clock. Each case runs
  * through Guzzle and through Symfony HttpClient.
  *
- * `tests/contract-skip.json` maps the case ids allowed to fail to the reason;
- * a key `<id>@guzzle` or `<id>@symfony` lists a case for that client only.
- * A listed case that passes, or a listed id that is not a case this test
- * runs, fails the run.
+ * Every case this SDK runs must pass with each client: `testEveryCasePassed`
+ * compares the ids that passed with the contract's. A case that requires
+ * cancellation is left out unless `policy.cancellationSdks` lists this SDK.
  *
  * Locally: `POLI_CONTRACT=/path/to/contract.json composer test`. Without it
- * the suite is skipped, except in CI, where a missing contract is an error.
+ * the contract tests fail.
  */
 #[CoversNothing]
 final class ContractTest extends TestCase
@@ -44,6 +44,9 @@ final class ContractTest extends TestCase
         'N-STATUS-NULL', 'N-REQID-NULL', 'N-BYTES', 'N-DELETE-NULL', 'N-THUMBS-ARRAY',
         'N-PREVIEW', 'N-IDENTITY', 'N-DESCRIPTOR', 'N-DURATION-MS', 'N-PROOF', 'N-VERIFY',
     ];
+
+    /** @var array<string, list<string>> HTTP client to the ids of the cases that passed with it. */
+    private static array $passed = [];
 
     private const UUID_V4 = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/';
 
@@ -79,21 +82,48 @@ final class ContractTest extends TestCase
 
     public function testAppliesOnlyTheNormalizationsTheContractAllows(): void
     {
-        $allowed = $this->contract()->normalizationIds();
+        $allowed = $this->contract()->stringList('normalizations');
         self::assertSame([], array_values(array_diff(self::NORMALIZATIONS_USED, $allowed)));
     }
 
-    public function testSkipListNamesOnlyCasesThatRun(): void
+    public function testAMissingContractFails(): void
     {
-        $contract = $this->contract();
-        $keys = $contract->runningIds();
-        foreach ($contract->runningIds() as $id) {
-            foreach (CaseInvoker::HTTP_CLIENTS as $httpClient) {
-                $keys[] = $id . '@' . $httpClient;
+        $path = getenv('POLI_CONTRACT');
+        putenv('POLI_CONTRACT');
+        try {
+            $this->contract();
+            $thrown = null;
+        } catch (\Throwable $e) {
+            $thrown = $e;
+        } finally {
+            if ($path !== false) {
+                putenv('POLI_CONTRACT=' . $path);
             }
         }
-        $unknown = array_values(array_diff(array_keys($contract->skip), $keys));
-        self::assertSame([], $unknown, 'not cases this test runs: remove them from tests/contract-skip.json');
+        self::assertInstanceOf(AssertionFailedError::class, $thrown);
+        self::assertNotInstanceOf(SkippedTest::class, $thrown);
+        self::assertStringContainsString('POLI_CONTRACT is not set', $thrown->getMessage());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, list<string>>, string}>
+     */
+    public static function incompleteRuns(): iterable
+    {
+        yield 'a case that did not pass' => [['guzzle' => ['a', 'b'], 'symfony' => ['a']], 'passed case ids with symfony'];
+        yield 'a client that ran nothing' => [['symfony' => ['a', 'b']], 'passed case ids with guzzle'];
+    }
+
+    /**
+     * @param array<string, list<string>> $passed
+     */
+    #[DataProvider('incompleteRuns')]
+    public function testAnIncompleteRunFailsThePassedIdCheck(array $passed, string $message): void
+    {
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage($message);
+
+        self::assertEveryCasePassed(['a', 'b'], $passed);
     }
 
     public function testAMinCallMsBoundIsNeverSkippedInSilence(): void
@@ -193,16 +223,22 @@ final class ContractTest extends TestCase
         $this->runListedCase($id, 'symfony');
     }
 
+    /**
+     * Declared after the case tests, which PHPUnit runs first: each case this
+     * SDK runs passed with each client. A case that was skipped or never
+     * yielded fails here.
+     */
+    public function testEveryCasePassed(): void
+    {
+        self::assertEveryCasePassed($this->contract()->runningIds(), self::$passed);
+    }
+
     private function contract(): ContractFile
     {
         $path = getenv('POLI_CONTRACT');
         if (!is_string($path) || $path === '') {
-            $ci = getenv('CI');
-            if (is_string($ci) && $ci !== '' && $ci !== 'false') {
-                self::fail('POLI_CONTRACT is not set: in CI the "API contract" step must provide contract.json '
-                    . '(poli-page/api-contract action, output `path`)');
-            }
-            self::markTestSkipped('API contract: set POLI_CONTRACT to a contract.json path to run it');
+            self::fail('POLI_CONTRACT is not set: set it to the path of the contract.json '
+                . 'that api-contract.pin names');
         }
 
         return ContractFile::load($path);
@@ -215,20 +251,22 @@ final class ContractTest extends TestCase
         if (!$contract->runs($case)) {
             self::markTestSkipped(sprintf('policy.cancellationSdks does not list %s', ContractFile::SDK_NAME));
         }
-        // `<id>@<client>` lists a case for one HTTP client only.
-        $key = isset($contract->skip[$id . '@' . $httpClient]) ? $id . '@' . $httpClient : $id;
-        $reason = $contract->skip[$key] ?? null;
-        if ($reason === null) {
-            $this->runCase($case, $httpClient);
+        $this->runCase($case, $httpClient);
+        self::$passed[$httpClient][] = $id;
+    }
 
-            return;
+    /**
+     * @param list<string>                $ids    the cases this SDK runs
+     * @param array<string, list<string>> $passed HTTP client to the ids that passed with it
+     */
+    private static function assertEveryCasePassed(array $ids, array $passed): void
+    {
+        sort($ids);
+        foreach (CaseInvoker::HTTP_CLIENTS as $httpClient) {
+            $got = $passed[$httpClient] ?? [];
+            sort($got);
+            self::assertSame($ids, $got, 'passed case ids with ' . $httpClient);
         }
-        try {
-            $this->runCase($case, $httpClient);
-        } catch (AssertionFailedError) {
-            self::markTestIncomplete('listed in tests/contract-skip.json: ' . $reason);
-        }
-        self::fail(sprintf('%s passes now with %s: remove "%s" from tests/contract-skip.json', $id, $httpClient, $key));
     }
 
     private function runCase(ContractCase $case, string $httpClient): void

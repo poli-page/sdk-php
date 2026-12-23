@@ -5,17 +5,15 @@ declare(strict_types=1);
 namespace PoliPage\Tests\Contract;
 
 /**
- * `contract.json` (format 2, README of poli-page/api-contract) and the skip
- * list, read once per process.
+ * `contract.json` (format 3, README of poli-page/api-contract), read once per
+ * process.
  */
 final class ContractFile
 {
-    public const KNOWN_FORMAT_VERSION = 2;
+    public const KNOWN_FORMAT_VERSION = 3;
 
     /** This SDK's name in `policy.cancellationSdks`. */
     public const SDK_NAME = 'php';
-
-    public const SKIP_LIST = __DIR__ . '/../contract-skip.json';
 
     /** @var array<string, self> */
     private static array $loaded = [];
@@ -24,13 +22,11 @@ final class ContractFile
      * @param array<array-key, mixed>      $policy
      * @param list<string>                 $kinds  the `kind` of every case, in order
      * @param array<string, ContractCase>  $sdkCases
-     * @param array<string, string>        $skip   case id to reason
      */
     private function __construct(
         public readonly array $policy,
         public readonly array $kinds,
         private readonly array $sdkCases,
-        public readonly array $skip,
     ) {
     }
 
@@ -89,28 +85,7 @@ final class ContractFile
             $sdkCases[$sdkCase->id] = $sdkCase;
         }
 
-        return new self($policy, $kinds, $sdkCases, self::readSkipList());
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function readSkipList(): array
-    {
-        $text = @file_get_contents(self::SKIP_LIST);
-        $parsed = $text === false ? null : json_decode($text, true);
-        if (!is_array($parsed)) {
-            throw new ContractException('tests/contract-skip.json must be an object of case id to reason');
-        }
-        $skip = [];
-        foreach ($parsed as $id => $reason) {
-            if (!is_string($reason) || trim($reason) === '') {
-                throw new ContractException(sprintf('tests/contract-skip.json: "%s" needs a reason', $id));
-            }
-            $skip[(string) $id] = $reason;
-        }
-
-        return $skip;
+        return new self($policy, $kinds, $sdkCases);
     }
 
     /**
@@ -169,26 +144,6 @@ final class ContractFile
         }
 
         return $out;
-    }
-
-    /**
-     * @return list<string>
-     */
-    public function normalizationIds(): array
-    {
-        $value = $this->policy['normalizations'] ?? null;
-        if (!is_array($value)) {
-            throw new ContractException('policy.normalizations is not a list');
-        }
-        $ids = [];
-        foreach ($value as $normalization) {
-            if (!is_array($normalization) || !is_string($normalization['id'] ?? null)) {
-                throw new ContractException('policy.normalizations holds an entry without id');
-            }
-            $ids[] = $normalization['id'];
-        }
-
-        return $ids;
     }
 
     /**
