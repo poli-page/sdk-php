@@ -312,13 +312,15 @@ final class CaseInvoker
     }
 
     /**
-     * N-DESCRIPTOR: the §7.1 fields only, under their wire names.
+     * N-DESCRIPTOR: the §7.1 fields only, under their wire names. An absent
+     * `storage`, which the SDK reads as '', is left out, and a null
+     * `deleteAfter` with it.
      *
      * @return array<string, mixed>
      */
     private static function descriptor(DocumentDescriptor $d): array
     {
-        return [
+        $fields = [
             'documentId' => $d->documentId,
             'organizationId' => $d->organizationId,
             'projectId' => $d->projectId,
@@ -337,7 +339,17 @@ final class CaseInvoker
             'metadata' => $d->metadata->toArray(),
             'presignedPdfUrl' => $d->presignedPdfUrl,
             'expiresAt' => $d->expiresAt,
+            'deleteAfter' => $d->deleteAfter,
+            'storage' => $d->storage,
         ];
+        if ($d->storage === '') {
+            unset($fields['storage']);
+            if ($d->deleteAfter === null) {
+                unset($fields['deleteAfter']);
+            }
+        }
+
+        return $fields;
     }
 
     /**

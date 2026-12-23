@@ -17,7 +17,7 @@ The test suites and the lint and static-analysis gates are described below.
 ```bash
 composer install
 
-composer test              # PHPUnit unit suite
+composer test              # PHPUnit unit and API contract suites (needs POLI_CONTRACT, below)
 composer analyse           # PHPStan max + strict-rules
 composer lint              # PHP-CS-Fixer dry-run with diffs
 composer format            # PHP-CS-Fixer auto-fix
@@ -34,11 +34,11 @@ CI also runs `tests/Contract` against the
 [Poli Page API contract](https://github.com/poli-page/api-contract), pinned
 by commit in `api-contract.pin`: every SDK case of `contract.json`
 runs against a local mock server, through Guzzle and through Symfony
-HttpClient. Without `POLI_CONTRACT` the suite is skipped locally (and fails
-in CI). To run it, download that version's `contract.json` and run
-`POLI_CONTRACT=<path to contract.json> composer test`. Case ids allowed to
-fail are listed, with the reason, in `tests/contract-skip.json`; a key
-`<id>@guzzle` or `<id>@symfony` lists a case for that HTTP client only.
+HttpClient, and every case this SDK runs has to pass with both (the cases that
+require cancellation are left out). Without `POLI_CONTRACT` the contract tests
+fail. To run them, download the `contract.json` of the commit
+`api-contract.pin` names and run
+`POLI_CONTRACT=<path to contract.json> composer test`.
 
 ## Integration tests
 
@@ -96,7 +96,8 @@ is left to you so you stay in the loop.
 
 `scripts/install-hooks.sh` installs a `.git/hooks/pre-push` that runs
 the same CI gate before every push, so you can't accidentally land a
-broken main:
+broken main. Its test step needs `POLI_CONTRACT` set (see
+[API contract tests](#api-contract-tests)):
 
 ```bash
 ./scripts/install-hooks.sh

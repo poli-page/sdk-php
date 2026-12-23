@@ -11,6 +11,9 @@ namespace PoliPage\Tests\Contract;
  */
 final readonly class ContractCase
 {
+    /** `localProjectCheck`: the SDKs that reject an empty `project` before any request, this one included. */
+    private const KNOWN_REQUIREMENTS = ['cancellation', 'localProjectCheck'];
+
     public string $id;
 
     public ?string $requires;
@@ -47,7 +50,7 @@ final readonly class ContractCase
         $this->id = $id;
 
         $requires = $case['requires'] ?? null;
-        if ($requires !== null && $requires !== 'cancellation') {
+        if ($requires !== null && !in_array($requires, self::KNOWN_REQUIREMENTS, true)) {
             throw new ContractException(sprintf('%s: unknown requirement %s', $id, json_encode($requires)));
         }
         $this->requires = $requires;
