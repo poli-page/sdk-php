@@ -16,9 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$client->auth->whoami()` returns the `Identity` of the API key (`GET /v1/me`):
   its `auth` (`IdentityAuth`), its `key` (`IdentityKey`) and its `org`
   (`IdentityOrganization`); the answer's `user` is not part of it.
-- Known API code constants `SESSION_EXPIRED`, `ACCOUNT_DELETION_SCHEDULED`,
-  `NOT_A_MEMBER`, `MFA_ENROLMENT_REQUIRED`, `MISSING_ORG_CONTEXT` and
-  `CLIENT_VERSION_UNSUPPORTED`.
+- `PoliPage\ErrorCode`, an interface holding every code the SDK knows.
+  `PoliPageException` implements it, so `PoliPageException::NETWORK_ERROR` and
+  the other constants read as before.
+- Known API code constants `ACCOUNT_DELETION_SCHEDULED`,
+  `ORGANIZATION_DELETION_SCHEDULED`, `ENVIRONMENT_NOT_FOUND`, `STORAGE_ERROR`
+  and `TEMPLATE_HTML_MISSING`.
 - `DocumentDescriptor::$deleteAfter` (ISO 8601 instant the document is deleted from,
   or `null` when it is kept) and `DocumentDescriptor::$storage` (`ephemeral` or
   `permanent`, any other value returned as is), on `render->document()` and
@@ -26,15 +29,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- CI pins the API contract v0.29.0-dev.1 (v0.24.0 before), in its format 3. The
+- CI pins the API contract v0.29.0-dev.6 (v0.24.0 before), in its format 4. The
   pin is a pre-release: the next release waits for the contract's stable v0.29.0 tag
   and re-pins it first (`scripts/check-contract-version.sh` refuses a commit without
   one). Since the SDK's last release the contract adds `deleteAfter` and `storage` to
   the document descriptor and adds the routes `POST /v1/preview` and `GET /v1/me`;
-  format 3 lists only the routes the SDKs call. The SDK adds `render->preview()` and
+  the contract now lists only the routes the SDKs call. The SDK adds `render->preview()` and
   `auth->whoami()`.
 - The contract tests fail without `POLI_CONTRACT` instead of skipping, and every
   contract case the SDK runs has to pass: `tests/contract-skip.json` is gone.
+- The contract tests also run the contract's census on `surface.map` and `src/`:
+  they fail on a method, param or error code that the SDK lacks or has beyond the
+  contract. They need Python 3.9 or newer and network access.
+
+### Removed
+
+- **Breaking:** the constants `PoliPageException::ABORTED` and `UNKNOWN_ERROR`,
+  which are not codes of the API contract. The SDK never raised `aborted`. An
+  error body that names no code still has `errorCode` `unknown_error`.
 
 ## [0.19.0] - 2026-12-05
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PoliPage\Tests\Contract;
 
+use PoliPage\Tests\Support\TemporaryDirectory;
+
 /**
  * The contract repository's census (`census/census.py`), which compares the
  * SDK that `surface.map` describes with the contract, both ways: methods,
@@ -34,7 +36,7 @@ final class Census
     public static function run(string $contractPath, array $edits = []): array
     {
         $census = self::$installed ??= self::install();
-        $copy = self::temporaryDirectory();
+        $copy = TemporaryDirectory::create('poli-page-census-');
         try {
             self::copySources($copy);
             foreach ($edits as $file => [$search, $replacement]) {
@@ -51,7 +53,7 @@ final class Census
                 ['POLI_CONTRACT' => (string) realpath($contractPath)],
             );
         } finally {
-            self::remove($copy);
+            TemporaryDirectory::remove($copy);
         }
         $problems = preg_split('/\R/', $output, -1, PREG_SPLIT_NO_EMPTY);
 
@@ -66,8 +68,8 @@ final class Census
         if (preg_match('/^([0-9a-f]{40}) v/', self::read(self::ROOT . '/api-contract.pin'), $pin) !== 1) {
             throw new ContractException("api-contract.pin: the first line must be '<40-hex commit> vX.Y.Z'");
         }
-        $directory = self::temporaryDirectory();
-        register_shutdown_function(static fn () => self::remove($directory));
+        $directory = TemporaryDirectory::create('poli-page-census-');
+        register_shutdown_function(static fn () => TemporaryDirectory::remove($directory));
         mkdir($directory . '/queries');
         foreach (self::FILES as $file) {
             file_put_contents($directory . '/' . $file, self::download(sprintf(self::URL, $pin[1], $file)));
@@ -139,7 +141,7 @@ final class Census
      */
     private static function execute(array $command, string $directory, array $env = []): array
     {
-        $logs = self::temporaryDirectory();
+        $logs = TemporaryDirectory::create('poli-page-census-');
         try {
             $process = @proc_open(
                 $command,
@@ -155,7 +157,7 @@ final class Census
 
             return [$status, self::read($logs . '/out'), self::read($logs . '/err')];
         } finally {
-            self::remove($logs);
+            TemporaryDirectory::remove($logs);
         }
     }
 
@@ -182,29 +184,5 @@ final class Census
         }
 
         return $text;
-    }
-
-    private static function temporaryDirectory(): string
-    {
-        $directory = sys_get_temp_dir() . '/poli-page-census-' . bin2hex(random_bytes(8));
-        if (!mkdir($directory, 0700)) {
-            throw new ContractException('Cannot create ' . $directory);
-        }
-
-        return $directory;
-    }
-
-    private static function remove(string $directory): void
-    {
-        $entries = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($entries as $entry) {
-            \assert($entry instanceof \SplFileInfo);
-            // A virtualenv holds links, one of them to a directory (lib64).
-            $entry->isDir() && !$entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
-        }
-        rmdir($directory);
     }
 }
