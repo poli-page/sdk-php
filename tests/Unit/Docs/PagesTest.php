@@ -43,6 +43,23 @@ final class PagesTest extends TestCase
 
     private const IMPORT = '/^import (\w+) from \'@examples\/([\w\/-]+\.php)\?raw\';$/m';
 
+    /** How a file of examples/docs/ loads the autoloader of this repository. */
+    private const REPOSITORY_VENDOR = '/../../vendor/';
+
+    /** What a page appends to such a file's name to show the reader's own path. */
+    private const READER_VENDOR = ".replace('/../../vendor/', '/vendor/')";
+
+    /** The files a reader runs as they are: each loads the autoloader itself. */
+    private const FULL_SCRIPTS = [
+        'cancellation',
+        'install',
+        'observability',
+        'quick-start',
+        'quick-start-save',
+        'rate-limit',
+        'retries',
+    ];
+
     /**
      * @return iterable<string, array{string}>
      */
@@ -75,7 +92,8 @@ final class PagesTest extends TestCase
     {
         $text = self::read($page);
         preg_match_all(self::IMPORT, $text, $imports, PREG_SET_ORDER);
-        preg_match_all('/<Code code=\{(\w+)\} lang="php" \/>/', $text, $embeds);
+        $embed = '/<Code code=\{(\w+)(?:' . preg_quote(self::READER_VENDOR, '/') . ')?\} lang="php" \/>/';
+        preg_match_all($embed, $text, $embeds);
 
         self::assertNotSame([], $imports, $page . ' embeds no example');
         self::assertStringContainsString("import { Code } from '@astrojs/starlight/components';", $text);
@@ -87,6 +105,32 @@ final class PagesTest extends TestCase
             array_values(array_unique($embeds[1])),
             $page . ': every imported example is embedded, and every embed is imported',
         );
+    }
+
+    #[DataProvider('mdxPages')]
+    public function testPageShowsTheReadersAutoloaderPath(string $page): void
+    {
+        $text = self::read($page);
+        preg_match_all(self::IMPORT, $text, $imports, PREG_SET_ORDER);
+        self::assertNotSame([], $imports, $page . ' embeds no example');
+
+        foreach ($imports as [, $name, $file]) {
+            $loads = str_contains(self::read('examples/' . $file), self::REPOSITORY_VENDOR);
+            $embed = sprintf('<Code code={%s%s} lang="php" />', $name, $loads ? self::READER_VENDOR : '');
+            self::assertStringContainsString($embed, $text, $page . ': ' . $file);
+            self::assertSame(1, substr_count($text, '<Code code={' . $name . ($loads ? '.' : '}')), $page . ': ' . $file);
+        }
+    }
+
+    public function testFullScriptsLoadTheAutoloader(): void
+    {
+        foreach (self::FULL_SCRIPTS as $script) {
+            self::assertStringContainsString(
+                "require __DIR__ . '" . self::REPOSITORY_VENDOR . "autoload.php';",
+                self::read('examples/docs/' . $script . '.php'),
+                $script . '.php',
+            );
+        }
     }
 
     public function testEveryDocsExampleIsOnAPage(): void
@@ -107,7 +151,8 @@ final class PagesTest extends TestCase
     {
         foreach (self::docsExamples() as $path) {
             $code = self::read('examples/docs/' . basename($path));
-            preg_match_all('/^use (function )?(PoliPage\\[\w\\]+);$/m', $code, $uses, PREG_SET_ORDER);
+            preg_match_all('/^use (function )?(PoliPage\\\\[\w\\\\]+);$/m', $code, $uses, PREG_SET_ORDER);
+            self::assertNotSame([], $uses, basename($path) . ': no PoliPage import found');
             foreach ($uses as [, $function, $name]) {
                 self::assertTrue(
                     $function === '' ? class_exists($name) : function_exists($name),

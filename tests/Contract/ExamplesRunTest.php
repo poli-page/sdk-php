@@ -84,6 +84,7 @@ final class ExamplesRunTest extends TestCase
                 'error.render.document.404.template-not-found',
             ],
             'stdout' => ['TEMPLATE_NOT_FOUND', 'All steps completed.'],
+            'files' => ['render.pdf', 'stream.pdf', 'file.pdf'],
         ]];
 
         yield 'install' => ['docs/install.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
@@ -164,6 +165,8 @@ final class ExamplesRunTest extends TestCase
                 'POLI_PAGE_API_KEY' => 'pp_sandbox_' . str_repeat('0', 32),
                 'POLI_PAGE_BASE_URL' => $mock->origin,
                 'NO_COLOR' => '1',
+                // The demo writes beside itself unless told otherwise.
+                'POLI_PAGE_OUTPUT_DIR' => $this->cwd,
             ],
         );
         self::assertIsResource($process);
