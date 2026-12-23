@@ -94,13 +94,20 @@ final class ExamplesRunTest extends TestCase
             'stdout' => ['TEMPLATE_NOT_FOUND', 'All steps completed.'],
         ]];
 
-        yield 'client' => ['docs/client.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
+        yield 'client' => ['docs/client.php', [
+            'cases' => [self::DOCUMENT], 'renders' => 1, 'stdout' => ['rendered: ' . self::ID],
+        ]];
         yield 'custom base URL' => ['docs/custom-base-url.php', []];
-        yield 'base URL from the environment' => ['docs/authentication.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
+        yield 'base URL from the environment' => ['docs/authentication.php', [
+            'cases' => [self::DOCUMENT], 'renders' => 1, 'stdout' => ['rendered: ' . self::ID],
+        ]];
         // Its `baseUrl` is written out: constructed only, so nothing leaves the machine.
         yield 'client options' => ['docs/client-options.php', []];
-        yield 'explicit wiring' => ['docs/explicit-wiring.php', ['cases' => [self::DOCUMENT], 'renders' => 1]];
-        yield 'mock client' => ['docs/mock-client.php', []];
+        yield 'explicit wiring' => ['docs/explicit-wiring.php', [
+            'cases' => [self::DOCUMENT], 'renders' => 1, 'stdout' => ['rendered: ' . self::ID],
+        ]];
+        // Its own mock answers: the request never reaches this one.
+        yield 'mock client' => ['docs/mock-client.php', ['stdout' => ['doc_123: 1 page']]];
         yield 'PSR-18 client' => ['docs/psr-18.php', ['cases' => [self::RENDER]]];
 
         yield 'configuration hooks' => ['docs/configuration.php', [

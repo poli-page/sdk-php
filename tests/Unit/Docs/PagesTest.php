@@ -104,7 +104,9 @@ final class PagesTest extends TestCase
             if (preg_match(self::MARKER, $fence['before'], $marker) !== 1) {
                 self::fail($at . ': no "<!-- example: … -->" above the fence');
             }
-            self::assertSame(self::read($marker[1]), implode("\n", $fence['body']) . "\n", $at . ': differs from ' . $marker[1]);
+            // The file loads the autoloader of this repository, the reader's script their own.
+            $shown = str_replace(['/../../vendor/', '/../vendor/'], '/vendor/', self::read($marker[1]));
+            self::assertSame($shown, implode("\n", $fence['body']) . "\n", $at . ': differs from ' . $marker[1]);
             $checked++;
         }
         self::assertGreaterThan(0, $checked);

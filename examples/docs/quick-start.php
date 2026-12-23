@@ -1,5 +1,7 @@
 <?php
 
+require __DIR__ . '/../../vendor/autoload.php';
+
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
 

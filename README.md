@@ -46,6 +46,8 @@ Requires PHP 8.3 or later.
 ```php
 <?php
 
+require __DIR__ . '/vendor/autoload.php';
+
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
 
@@ -69,7 +71,7 @@ There is no version to pick: a render uses the project's copy published in the k
 
 declare(strict_types=1);
 
-require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/vendor/autoload.php';
 
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
@@ -92,6 +94,8 @@ To preview a template or try inline HTML, use the playground at [play.poli.page]
 <!-- example: examples/docs/quick-start-to-file.php -->
 ```php
 <?php
+
+require __DIR__ . '/vendor/autoload.php';
 
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
@@ -145,7 +149,7 @@ See `examples/demo.php` for the annotated source.
 
 declare(strict_types=1);
 
-require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/vendor/autoload.php';
 
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;

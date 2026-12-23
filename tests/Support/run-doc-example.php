@@ -11,7 +11,7 @@ declare(strict_types=1);
  * is replaced by it. A fragment of a page finds here the variables and
  * functions the surrounding application would give it. Once the example has
  * run, `render->document()` is called <renders> times on its `$client`, so the
- * hooks and the logger it wired get something to report.
+ * hooks and the logger it wired get something to report; each outcome is printed.
  *
  * Any warning or notice stops the run.
  */
@@ -22,6 +22,8 @@ use PoliPage\RenderInput;
 use Psr\Log\AbstractLogger;
 
 ini_set('display_errors', 'stderr');
+// `error_log()` goes to stderr, whatever log file the machine's php.ini names.
+ini_set('error_log', '');
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../vendor/autoload.php';
@@ -94,6 +96,7 @@ function runExample(array $arguments): void
         }
     }];
     $log = $monolog = new class () extends AbstractLogger {
+        /** @param array<array-key, mixed> $context */
         public function log(mixed $level, string|Stringable $message, array $context = []): void
         {
             echo is_string($level) ? $level : '?', ': ', $message, "\n";
@@ -114,9 +117,9 @@ function runExample(array $arguments): void
 
     for ($i = 0; $i < (int) $renders; $i++) {
         try {
-            $client->render->document($input);
-        } catch (PoliPageException) {
-            // What the hooks and the logger said about it is what the test reads.
+            echo 'rendered: ', $client->render->document($input)->documentId, "\n";
+        } catch (PoliPageException $error) {
+            echo 'render failed: ', $error->errorCode, "\n";
         }
     }
 }
