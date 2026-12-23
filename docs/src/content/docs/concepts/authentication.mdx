@@ -4,6 +4,10 @@ description: How the Poli Page SDK authenticates with the API using an environme
 ---
 
 import ApiKeyCallout from '@preset/components/ApiKeyCallout.astro';
+import { Code } from '@astrojs/starlight/components';
+import client from '@examples/docs/client.php?raw';
+import customBaseUrl from '@examples/docs/custom-base-url.php?raw';
+import authentication from '@examples/docs/authentication.php?raw';
 
 The Poli Page PHP SDK authenticates every request with a bearer token. A key belongs to exactly one environment of your organization, and every render uses the project's copy published in that environment.
 
@@ -29,9 +33,7 @@ The SDK passes the key through as-is and does not check its format; the API reje
 
 Pass the key to the client factory:
 
-```php
-$client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
-```
+<Code code={client} lang="php" />
 
 The SDK never reads `$_ENV['POLI_PAGE_API_KEY']` implicitly. You always pass the key in.
 
@@ -39,27 +41,11 @@ The SDK never reads `$_ENV['POLI_PAGE_API_KEY']` implicitly. You always pass the
 
 The SDK targets `https://api.poli.page` by default. To go through a proxy or gateway, use the full constructor and pass `baseUrl`:
 
-```php
-$client = new PoliPage(
-    apiKey: $_ENV['POLI_PAGE_API_KEY'],
-    baseUrl: 'https://pdf-gateway.internal.example', // your gateway's URL
-);
-```
+<Code code={customBaseUrl} lang="php" />
 
 ## Example
 
-```php
-<?php
-
-require __DIR__ . '/vendor/autoload.php';
-
-use PoliPage\PoliPage;
-
-$client = new PoliPage(
-    apiKey: $_ENV['POLI_PAGE_API_KEY'],
-    baseUrl: $_ENV['POLI_PAGE_BASE_URL'] ?? 'https://api.poli.page',
-);
-```
+<Code code={authentication} lang="php" />
 
 ## See also
 - [Configuration](../configuration/)
