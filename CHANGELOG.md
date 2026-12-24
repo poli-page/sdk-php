@@ -26,13 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- CI pins the API contract v0.29.0-dev.1 (v0.24.0 before), in its format 3. The
+- CI pins the API contract v0.29.0-dev.6 (v0.24.0 before), in its format 4. The
   pin is a pre-release: the next release waits for the contract's stable v0.29.0 tag
   and re-pins it first (`scripts/check-contract-version.sh` refuses a commit without
   one). Since the SDK's last release the contract adds `deleteAfter` and `storage` to
   the document descriptor and adds the routes `POST /v1/preview` and `GET /v1/me`;
-  format 3 lists only the routes the SDKs call. The SDK adds `render->preview()` and
-  `auth->whoami()`.
+  since format 3 it lists only the routes the SDKs call. The SDK adds
+  `render->preview()` and `auth->whoami()`. The contract now also has the error cases
+  of `render->pdf()` and `render->pdfStream()`.
 - The contract tests fail without `POLI_CONTRACT` instead of skipping, and every
   contract case the SDK runs has to pass: `tests/contract-skip.json` is gone.
 
