@@ -75,8 +75,14 @@ final class ExamplesRunTest extends TestCase
         yield 'documents->proof' => ['documents-proof.php', [
             'cases' => ['documents.proof.ok'], 'argument' => self::ID, 'stdout' => ['jws: eyJ'],
         ]];
-        yield 'documents->verifyFile' => ['documents-verify.php', [
+        yield 'documents->verify' => ['documents-verify.php', [
             'cases' => ['documents.verify.ok'], 'argument' => 'invoice.pdf', 'stdout' => [self::ID . ' (invoice'],
+        ]];
+        yield 'documents->verifyBytes' => ['documents-verify-bytes.php', [
+            'cases' => ['documents.verify.ok'], 'argument' => 'invoice.pdf', 'stdout' => ['document(s) have this PDF'],
+        ]];
+        yield 'documents->verifyFile' => ['documents-verify-file.php', [
+            'cases' => ['documents.verify.ok'], 'argument' => 'invoice.pdf', 'stdout' => ['document(s) have this PDF'],
         ]];
         yield 'documents->delete' => ['documents-delete.php', [
             'cases' => ['documents.delete.ok'], 'argument' => self::ID, 'stdout' => ['deleted ' . self::ID],

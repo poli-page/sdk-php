@@ -18,7 +18,15 @@ namespace PoliPage;
 final readonly class RenderInput
 {
     /**
-     * @param array<string, mixed> $data
+     * @param string               $project        Slug of the project that holds the template.
+     * @param string               $template       Slug of the template in that project.
+     * @param array<string, mixed> $data           The template's variables.
+     * @param PageFormat|null      $format         Page format; not sent when `null`.
+     * @param Orientation|null     $orientation    Page orientation; not sent when `null`.
+     * @param string|null          $locale         Locale of the render, such as `en-US`; not sent when `null`.
+     * @param RenderMetadata|null  $metadata       Your own key/value data, echoed back on the document descriptor.
+     * @param string|null          $idempotencyKey `Idempotency-Key` of the call; a new one is generated when `null`.
+     * @param float|null           $timeout        Timeout of the call in seconds; the client's when `null`.
      */
     public function __construct(
         public string $project,
