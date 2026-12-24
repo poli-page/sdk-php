@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- On `main`, `Version::VERSION` is the next release's (`0.29.0`), so a commit of
+  `main` installs, and identifies itself, as that version. The README shows how
+  to install one.
+- `scripts/check-contract-version.sh` also refuses a release that removes a
+  public symbol of the last release without a major bump (a minor one before
+  1.0.0). Without an argument it checks `Version::VERSION`.
 - CI pins the API contract v0.29.0-dev.6 (v0.24.0 before), in its format 4. The
   pin is a pre-release: the next release waits for the contract's stable v0.29.0 tag
   and re-pins it first (`scripts/check-contract-version.sh` refuses a commit without

@@ -38,6 +38,17 @@ Discovery auto-detects whichever you've installed; you never name it in code (or
 
 Requires PHP 8.3 or later.
 
+### Install from a commit
+
+To build against work that is not released yet, install a commit of `main` under the version it carries. In your app, with its full 40-character hash in place of `<sha>`:
+
+```bash
+composer config repositories.poli-page vcs https://github.com/poli-page/sdk-php
+composer require "poli-page/sdk:dev-main#<sha> as 0.29.0"
+```
+
+`0.29.0` is `Version::VERSION` of that commit, and the alias is what lets a package that requires `poli-page/sdk:^0.29` accept it. Composer reads an alias from the root `composer.json` only, so every app that installs such a package repeats both lines itself. You still need a PSR-18 client, as above. Go back to a plain version constraint once the release is out.
+
 ## Quick start
 
 ### Render the `getting-started` template

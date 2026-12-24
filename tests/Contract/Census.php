@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PoliPage\Tests\Contract;
 
+use PoliPage\Tests\Support\Command;
 use PoliPage\Tests\Support\TemporaryDirectory;
 
 /**
@@ -47,7 +48,7 @@ final class Census
                 file_put_contents($copy . '/' . $file, str_replace($search, $replacement, $text));
             }
 
-            [$status, $output, $errors] = self::execute(
+            [$status, $output, $errors] = Command::run(
                 [self::venvPython($census), $census . '/census.py'],
                 $copy,
                 ['POLI_CONTRACT' => (string) realpath($contractPath)],
@@ -74,8 +75,8 @@ final class Census
         foreach (self::FILES as $file) {
             file_put_contents($directory . '/' . $file, self::download(sprintf(self::URL, $pin[1], $file)));
         }
-        self::succeed([self::systemPython(), '-m', 'venv', $directory . '/venv'], $directory);
-        self::succeed(
+        Command::succeed([self::systemPython(), '-m', 'venv', $directory . '/venv'], $directory);
+        Command::succeed(
             [
                 self::venvPython($directory), '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
                 '--require-hashes', '-r', $directory . '/requirements.txt',
@@ -104,7 +105,7 @@ final class Census
         // Windows has `python`, and may answer `python3` with a store stub.
         foreach (['python3', 'python'] as $python) {
             $check = [$python, '-c', 'import sys; sys.exit(sys.version_info < (3, 9))'];
-            if (self::execute($check, self::ROOT)[0] === 0) {
+            if (Command::run($check, self::ROOT)[0] === 0) {
                 return $python;
             }
         }
@@ -116,64 +117,10 @@ final class Census
         return $census . (PHP_OS_FAMILY === 'Windows' ? '/venv/Scripts/python.exe' : '/venv/bin/python');
     }
 
-    /**
-     * @param list<string> $command
-     */
-    private static function succeed(array $command, string $directory): void
-    {
-        [$status, $output, $errors] = self::execute($command, $directory);
-        if ($status !== 0) {
-            throw new ContractException(sprintf(
-                '%s exited with %d: %s%s',
-                implode(' ', $command),
-                $status,
-                $output,
-                $errors,
-            ));
-        }
-    }
-
-    /**
-     * @param list<string>          $command
-     * @param array<string, string> $env     added to this process's environment
-     *
-     * @return array{int, string, string} exit status, stdout, stderr
-     */
-    private static function execute(array $command, string $directory, array $env = []): array
-    {
-        $logs = TemporaryDirectory::create('poli-page-census-');
-        try {
-            $process = @proc_open(
-                $command,
-                [1 => ['file', $logs . '/out', 'w'], 2 => ['file', $logs . '/err', 'w']],
-                $pipes,
-                $directory,
-                array_merge(getenv(), $env),
-            );
-            if (!is_resource($process)) {
-                return [127, '', 'cannot start ' . $command[0]];
-            }
-            $status = proc_close($process);
-
-            return [$status, self::read($logs . '/out'), self::read($logs . '/err')];
-        } finally {
-            TemporaryDirectory::remove($logs);
-        }
-    }
-
     private static function copySources(string $copy): void
     {
         copy(self::ROOT . '/surface.map', $copy . '/surface.map');
-        mkdir($copy . '/src');
-        $sources = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(self::ROOT . '/src', \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::SELF_FIRST,
-        );
-        foreach ($sources as $source) {
-            \assert($source instanceof \SplFileInfo);
-            $target = $copy . '/src' . substr($source->getPathname(), strlen(self::ROOT . '/src'));
-            $source->isDir() ? mkdir($target) : copy($source->getPathname(), $target);
-        }
+        TemporaryDirectory::copy(self::ROOT . '/src', $copy . '/src');
     }
 
     private static function read(string $path): string

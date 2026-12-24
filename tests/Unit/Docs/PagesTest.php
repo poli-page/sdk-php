@@ -43,6 +43,8 @@ final class PagesTest extends TestCase
             'composer require poli-page/sdk symfony/http-client nyholm/psr7',
             'composer require poli-page/sdk php-http/curl-client nyholm/psr7',
             'composer require guzzlehttp/guzzle',
+            'composer config repositories.poli-page vcs https://github.com/poli-page/sdk-php',
+            'composer require "poli-page/sdk:dev-main#<sha> as 0.29.0"',
             'composer require symfony/http-client nyholm/psr7',
             'composer install',
             'export POLI_PAGE_API_KEY=pp_sandbox_x',
