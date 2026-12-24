@@ -17,14 +17,50 @@ declare(strict_types=1);
  *   reference/runtime-support.mdx
  *   reference/_meta.json
  *
- * The list of methods and their example files is curated below — the spec
- * gives canonical slugs and the SDK ships matching examples/<slug>.php.
+ * The methods, their params and their error codes are the pinned contract's
+ * (`sdkMethods`, `localHelpers`, `errors`), plus `renderToFile`; signatures,
+ * types and descriptions are read from the source by reflection. Each method
+ * ships examples/<slug>.php. The build fails when the SDK and the contract
+ * differ, or a code of the contract has no description here.
  *
- * No third-party dependencies. Uses the SDK's own Composer autoloader to
- * load classes for reflection.
+ * The contract is `POLI_CONTRACT`, or a download of the commit
+ * `api-contract.pin` names.
+ *
+ * No third-party dependencies. Uses the SDK's own Composer autoloader (dev
+ * included: the contract reader is in tests/) to load classes.
  */
 
+use PoliPage\Tests\Contract\ContractFile;
+use PoliPage\Tests\Contract\ContractRepository;
+
 require __DIR__ . '/../../vendor/autoload.php';
+
+/** Codes the render routes declare that the API cannot answer to this SDK: `RenderInput` always sends `data`, a string `template` and no `environment`. */
+const NEVER_ANSWERED = ['MISSING_DATA', 'MISSING_TEMPLATE_SLUG', 'ENVIRONMENT_MISMATCH'];
+
+/** Codes the SDK raises itself on any call. */
+const ANY_CALL = ['invalid_options', 'network_error', 'timeout'];
+
+/** What a method raises itself beyond ANY_CALL and `invalid_response`. */
+const OWN_CODES = [
+    // `Render` refuses an empty project before any request.
+    'render.pdf' => ['PROJECT_REQUIRED_FOR_DOCUMENT', 'DOWNLOAD_FAILED'],
+    'render.pdfStream' => ['PROJECT_REQUIRED_FOR_DOCUMENT', 'DOWNLOAD_FAILED'],
+    'render.document' => ['PROJECT_REQUIRED_FOR_DOCUMENT'],
+    'render.preview' => ['PROJECT_REQUIRED_FOR_DOCUMENT'],
+    'documents.verifyFile' => ['io_error'],
+    'renderToFile' => ['PROJECT_REQUIRED_FOR_DOCUMENT', 'DOWNLOAD_FAILED', 'io_error'],
+];
+
+/**
+ * The contract method each local helper calls, and `renderToFile`. A helper
+ * sends a hash it computed, so it cannot get `VALIDATION_ERROR`.
+ */
+const BUILT_ON = [
+    'documents.verifyBytes' => ['documents.verify', ['VALIDATION_ERROR']],
+    'documents.verifyFile' => ['documents.verify', ['VALIDATION_ERROR']],
+    'renderToFile' => ['render.pdf', []],
+];
 
 $repoRoot = realpath(__DIR__ . '/../..');
 if ($repoRoot === false) {
@@ -47,237 +83,186 @@ if (!is_array($composer) || !isset($composer['name'])) {
 $packageName = (string) $composer['name'];
 $packageVersion = packageVersionFromConst();
 
-assertErrorCodesMatchSdk();
+$contract = ContractFile::load(ContractRepository::contractPath());
+$surface = json_decode(
+    (string) file_get_contents($repoRoot . '/surface.map'),
+    associative: true,
+    flags: JSON_THROW_ON_ERROR,
+);
+assertErrorsPageMatchesContract($contract);
+$targets = methodTargets($contract, $surface);
+
+// Every page is built before the old tree goes: a failed build leaves it.
+$pages = [
+    'client.mdx' => buildClientPage($targets),
+    'types.mdx' => buildTypesPage(),
+    'errors.mdx' => buildErrorsPage(),
+    'runtime-support.mdx' => buildRuntimeSupportPage($packageVersion),
+    '_meta.json' => json_encode(
+        buildMetaSidecar($packageName, $packageVersion, $targets),
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
+    ) . "\n",
+];
+foreach ($targets as $target) {
+    $pages['methods/' . $target['slug'] . '.mdx'] = buildMethodPage($target, $examplesDir);
+}
 
 // 1. Reset the reference output tree.
 rrmdir($referenceOut);
 mkdir($referenceOut . '/methods', 0o755, recursive: true);
 
 // 2. Emit pages.
-file_put_contents($referenceOut . '/client.mdx', buildClientPage());
-foreach (methodTargets() as $target) {
-    $mdx = buildMethodPage($target, $examplesDir);
-    file_put_contents($referenceOut . '/methods/' . $target['slug'] . '.mdx', $mdx);
+foreach ($pages as $path => $content) {
+    file_put_contents($referenceOut . '/' . $path, $content);
 }
-file_put_contents($referenceOut . '/types.mdx', buildTypesPage());
-file_put_contents($referenceOut . '/errors.mdx', buildErrorsPage());
-file_put_contents($referenceOut . '/runtime-support.mdx', buildRuntimeSupportPage($packageVersion));
-file_put_contents(
-    $referenceOut . '/_meta.json',
-    json_encode(buildMetaSidecar($packageName, $packageVersion), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n",
-);
 
 fwrite(STDOUT, "extractor: wrote {$referenceOut}\n");
 
 // ---------------------------------------------------------------------------
-// Method targets — canonical slugs from the shared spec, plus the matching
-// example file in the repo's examples/ directory.
+// Method targets — the contract's methods and local helpers, then renderToFile.
 // ---------------------------------------------------------------------------
 
+function fail(string $message): never
+{
+    fwrite(STDERR, "extractor: {$message}\n");
+    exit(1);
+}
+
 /**
- * Auth codes of every API call. The SDK only rejects an empty key, so a key
- * without the `pp_` prefix reaches the API and gets `MISSING_API_KEY`.
+ * @param array{types: array<string, list<string>>, params: array<string, string>, localParams: list<string>} $surface
  *
- * @return list<string>
- */
-function authErrorCodes(): array
-{
-    return ['MISSING_API_KEY', 'INVALID_API_KEY', 'API_KEY_EXPIRED', 'ORGANIZATION_DELETION_SCHEDULED', 'ORGANIZATION_PURGED'];
-}
-
-/**
- * Org-state gates the API applies to every call that is not a GET.
- *
- * @return list<string>
- */
-function writeGateErrorCodes(): array
-{
-    return ['ORGANIZATION_PAYMENT_GRACE', 'ORGANIZATION_CANCELLED', 'ORGANIZATION_MIGRATING'];
-}
-
-/**
- * Server and transport codes of every API call.
- *
- * @return list<string>
- */
-function serverErrorCodes(): array
-{
-    return ['STORAGE_ACCESS_DENIED', 'INTERNAL_ERROR', 'timeout', 'network_error'];
-}
-
-/**
- * `MISSING_DATA`, `MISSING_TEMPLATE_SLUG` and `ENVIRONMENT_MISMATCH` are left
- * out: `RenderInput` always sends `data`, a string `template` and no
- * `environment`, so the API cannot answer them to this SDK.
- *
- * @return list<string>
- */
-function renderErrorCodes(): array
-{
-    return [
-        'PROJECT_REQUIRED_FOR_DOCUMENT', 'invalid_options',
-        ...authErrorCodes(), ...writeGateErrorCodes(),
-        'RATE_LIMIT_EXCEEDED', 'VALIDATION_ERROR', 'RENDER_BODY_TOO_LARGE',
-        'PROJECT_OUT_OF_SCOPE', 'PROJECT_ROLE_REQUIRED', 'PROJECT_ACCESS_REQUIRES_PRO', 'PROJECT_NOT_FOUND', 'PROJECT_NOT_IN_ENVIRONMENT', 'ENVIRONMENT_NOT_FOUND', 'TEMPLATE_NOT_FOUND',
-        'TEMPLATE_HTML_MISSING', 'STORAGE_ERROR', 'TEMPLATE_ERROR', 'TEMPLATE_UNSAFE', 'EMPTY_DOCUMENT', 'DOCUMENT_TOO_LARGE', 'RENDER_TIMEOUT',
-        'QUOTA_EXCEEDED', 'OVERAGE_CAP_EXCEEDED', 'PUBLISH_IN_PROGRESS',
-        ...serverErrorCodes(), 'invalid_response',
-    ];
-}
-
-/**
- * @return list<string>
- */
-function renderPdfErrorCodes(): array
-{
-    return [...renderErrorCodes(), 'DOWNLOAD_FAILED'];
-}
-
-/**
  * @return list<array{
  *     slug: string,
  *     displayName: string,
- *     class: class-string,
- *     method: string|null,
- *     function?: string,
- *     example: string,
+ *     reflection: ReflectionFunctionAbstract,
+ *     params: list<array{name: string, type: string, required: bool, description: string}>,
  *     errorCodes: list<string>,
  * }>
  */
-function methodTargets(): array
+function methodTargets(ContractFile $contract, array $surface): array
 {
-    return [
-        [
-            'slug' => 'render-pdf',
-            'displayName' => 'render->pdf',
-            'class' => \PoliPage\Render::class,
-            'method' => 'pdf',
-            'example' => 'render-pdf.php',
-            'errorCodes' => renderPdfErrorCodes(),
-        ],
-        [
-            'slug' => 'render-pdf-stream',
-            'displayName' => 'render->pdfStream',
-            'class' => \PoliPage\Render::class,
-            'method' => 'pdfStream',
-            'example' => 'render-pdf-stream.php',
-            'errorCodes' => renderPdfErrorCodes(),
-        ],
-        [
-            'slug' => 'render-document',
-            'displayName' => 'render->document',
-            'class' => \PoliPage\Render::class,
-            'method' => 'document',
-            'example' => 'render-document.php',
-            'errorCodes' => renderErrorCodes(),
-        ],
-        [
-            'slug' => 'render-preview',
-            'displayName' => 'render->preview',
-            'class' => \PoliPage\Render::class,
-            'method' => 'preview',
-            'example' => 'render-preview.php',
-            'errorCodes' => array_values(array_diff(renderErrorCodes(), ['invalid_response'])),
-        ],
-        [
-            'slug' => 'auth-whoami',
-            'displayName' => 'auth->whoami',
-            'class' => \PoliPage\Auth::class,
-            'method' => 'whoami',
-            'example' => 'auth-whoami.php',
-            'errorCodes' => [
-                ...authErrorCodes(), 'ACCOUNT_DELETION_SCHEDULED', ...serverErrorCodes(), 'invalid_response',
-            ],
-        ],
-        [
-            'slug' => 'documents-get',
-            'displayName' => 'documents->get',
-            'class' => \PoliPage\Documents::class,
-            'method' => 'get',
-            'example' => 'documents-get.php',
-            'errorCodes' => [
-                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', 'STORAGE_ERROR',
-                ...serverErrorCodes(), 'invalid_response',
-            ],
-        ],
-        [
-            'slug' => 'documents-preview',
-            'displayName' => 'documents->preview',
-            'class' => \PoliPage\Documents::class,
-            'method' => 'preview',
-            'example' => 'documents-preview.php',
-            'errorCodes' => [
-                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', 'STORAGE_ERROR',
-                ...serverErrorCodes(),
-            ],
-        ],
-        [
-            'slug' => 'documents-thumbnails',
-            'displayName' => 'documents->thumbnails',
-            'class' => \PoliPage\Documents::class,
-            'method' => 'thumbnails',
-            'example' => 'documents-thumbnails.php',
-            'errorCodes' => [
-                'invalid_options', ...authErrorCodes(), ...writeGateErrorCodes(),
-                'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', 'THUMBNAILS_NOT_AVAILABLE',
-                'VALIDATION_ERROR', 'QUOTA_EXCEEDED', 'OVERAGE_CAP_EXCEEDED', 'STORAGE_ERROR', ...serverErrorCodes(),
-                'invalid_response',
-            ],
-        ],
-        [
-            'slug' => 'documents-proof',
-            'displayName' => 'documents->proof',
-            'class' => \PoliPage\Documents::class,
-            'method' => 'proof',
-            'example' => 'documents-proof.php',
-            'errorCodes' => [
-                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'PROOF_NOT_AVAILABLE',
-                'PROOF_SIGNING_UNAVAILABLE', ...serverErrorCodes(), 'invalid_response',
-            ],
-        ],
-        [
-            'slug' => 'documents-verify',
-            'displayName' => 'documents->verify',
-            'class' => \PoliPage\Documents::class,
-            'method' => 'verify',
-            'example' => 'documents-verify.php',
-            'errorCodes' => [
-                ...authErrorCodes(), ...writeGateErrorCodes(), 'FORBIDDEN', 'VALIDATION_ERROR', ...serverErrorCodes(),
-                'invalid_response', 'io_error',
-            ],
-        ],
-        [
-            'slug' => 'documents-delete',
-            'displayName' => 'documents->delete',
-            'class' => \PoliPage\Documents::class,
-            'method' => 'delete',
-            'example' => 'documents-delete.php',
-            'errorCodes' => [
-                ...authErrorCodes(), ...writeGateErrorCodes(),
-                'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'ENVIRONMENT_PROTECTED', 'STORAGE_ERROR', ...serverErrorCodes(),
-            ],
-        ],
-        [
-            'slug' => 'render-to-file',
-            'displayName' => 'PoliPage\\renderToFile',
-            'class' => \PoliPage\PoliPage::class, // unused for function targets
-            'method' => null,
-            'function' => 'PoliPage\\renderToFile',
-            'example' => 'render-to-file.php',
-            'errorCodes' => [...renderPdfErrorCodes(), 'io_error'],
-        ],
-    ];
+    $methods = [];
+    foreach ($contract->sdkMethods() as $row) {
+        $methods[$row['method']] = $row;
+    }
+
+    $targets = [];
+    foreach ([...array_keys($methods), ...$contract->localHelpers(), 'renderToFile'] as $method) {
+        [$base, $unreachable] = BUILT_ON[$method] ?? [$method, []];
+        $row = $methods[$base] ?? fail("{$method}: the contract has no method {$base}");
+
+        if ($method === 'renderToFile') {
+            $reflection = new ReflectionFunction('PoliPage\\renderToFile');
+            $displayName = 'PoliPage\\renderToFile';
+        } else {
+            [$namespace, $name] = explode('.', $method, 2) + [1 => ''];
+            $class = 'PoliPage\\' . ($surface['types'][$namespace][0] ?? '');
+            if (!method_exists($class, $name)) {
+                fail("{$method}: the SDK has no such method");
+            }
+            $reflection = new ReflectionMethod($class, $name);
+            $displayName = $namespace . '->' . $name;
+        }
+
+        $errorCodes = array_values(array_unique([
+            ...array_diff($contract->routeCodes($row['route']), NEVER_ANSWERED, $unreachable),
+            ...ANY_CALL,
+            ...($contract->answersJson($row['route']) ? ['invalid_response'] : []),
+            ...(OWN_CODES[$method] ?? []),
+        ]));
+
+        $targets[] = [
+            'slug' => strtolower((string) preg_replace(['/(?<=[a-z0-9])(?=[A-Z])/', '/\./'], '-', $method)),
+            'displayName' => $displayName,
+            'reflection' => $reflection,
+            // A helper's params are its own; the others are the contract's.
+            'params' => isset(BUILT_ON[$method])
+                ? collectParams($reflection)
+                : contractParams($method, $reflection, $row['params'], $surface),
+            'errorCodes' => $errorCodes,
+        ];
+    }
+
+    return $targets;
+}
+
+/**
+ * The params table of a contract method: a row per contract param, under the
+ * name the SDK takes it by, and the SDK's local params. `required` is the PHP
+ * signature's, not the contract's.
+ *
+ * @param array<string, bool>                                                  $params  contract param to required
+ * @param array{params: array<string, string>, localParams: list<string>} $surface
+ *
+ * @return list<array{name: string, type: string, required: bool, description: string}>
+ */
+function contractParams(string $method, ReflectionFunctionAbstract $refl, array $params, array $surface): array
+{
+    $rows = [];
+    $taken = [];
+    foreach (collectParams($refl) as $index => $row) {
+        $type = $refl->getParameters()[$index]->getType();
+        $class = $type instanceof ReflectionNamedType ? $type->getName() : '';
+
+        if ($class === \PoliPage\RenderInput::class) {
+            foreach (collectParams(new ReflectionMethod($class, '__construct')) as $field) {
+                $name = substr($field['name'], 1);
+                if (!isset($params[$name]) && !in_array($name, $surface['localParams'], true)) {
+                    fail("{$method}: RenderInput::\${$name} is not a param of the contract");
+                }
+                $taken[] = $name;
+                $rows[] = [...$field, 'name' => '$input->' . $name];
+            }
+            continue;
+        }
+
+        // An options object goes by the contract param surface.map gives it.
+        $name = $surface['params'][substr((string) strrchr('\\' . $class, '\\'), 1)] ?? substr($row['name'], 1);
+        if (!isset($params[$name])) {
+            fail("{$method}: {$row['name']} is not a param of the contract");
+        }
+        $taken[] = $name;
+        $rows[] = $row;
+    }
+
+    $missing = array_diff(array_keys($params), $taken);
+    if ($missing !== []) {
+        fail("{$method}: the SDK does not take " . implode(', ', $missing) . ' of the contract');
+    }
+
+    return $rows;
 }
 
 // ---------------------------------------------------------------------------
 // Page builders
 // ---------------------------------------------------------------------------
 
-function buildClientPage(): string
+/**
+ * @param list<array{slug: string, displayName: string}> $targets
+ */
+function buildClientPage(array $targets): string
 {
     $refl = new ReflectionClass(\PoliPage\PoliPage::class);
     $lede = firstParagraph(extractSummary($refl->getDocComment() ?: ''))
         ?: 'The Poli Page client — the single entry point to the PHP SDK.';
+
+    $about = [
+        'render' => 'render PDFs (in memory, streaming, or as a stored document), or preview a template as HTML',
+        'documents' => 'fetch, preview, thumbnail, verify, or delete stored documents',
+        'auth' => 'who the client\'s API key is',
+    ];
+    $methods = [];
+    foreach ($targets as $target) {
+        if (str_contains($target['displayName'], '->')) {
+            [$namespace, $name] = explode('->', $target['displayName']);
+            $methods[$namespace][] = "[`{$name}`](../methods/{$target['slug']}/)";
+        }
+    }
+    $namespaces = '';
+    foreach ($methods as $namespace => $links) {
+        $namespaces .= "- `{$namespace}`: " . ($about[$namespace] ?? fail("client page: describe {$namespace}"))
+            . '. ' . implode(', ', $links) . ".\n";
+    }
 
     return <<<MDX
 ---
@@ -305,11 +290,8 @@ Or call the full constructor to override `baseUrl`, `timeout`, `maxRetries`, inj
 
 The client exposes three namespace properties:
 
-- [`render`](./methods/render-pdf/) — render PDFs (in memory, streaming, or as a stored document), or preview a template as HTML.
-- [`documents`](./methods/documents-get/) — fetch, preview, thumbnail, or delete stored documents.
-- [`auth`](./methods/auth-whoami/) — who the client's API key is.
-
-The standalone helper [`renderToFile`](./methods/render-to-file/) is a free function in the `PoliPage\\` namespace, autoloaded via Composer.
+{$namespaces}
+The standalone helper [`renderToFile`](../methods/render-to-file/) is a free function in the `PoliPage\\` namespace, autoloaded via Composer.
 
 ## See also
 - [Types](../types/)
@@ -323,29 +305,21 @@ MDX;
  * @param array{
  *     slug: string,
  *     displayName: string,
- *     class: class-string,
- *     method: string|null,
- *     function?: string,
- *     example: string,
+ *     reflection: ReflectionFunctionAbstract,
+ *     params: list<array{name: string, type: string, required: bool, description: string}>,
  *     errorCodes: list<string>,
  * } $target
  */
 function buildMethodPage(array $target, string $examplesDir): string
 {
-    if (isset($target['function'])) {
-        $refl = new ReflectionFunction($target['function']);
-    } else {
-        $cls = new ReflectionClass($target['class']);
-        $refl = $cls->getMethod($target['method']);
-    }
-
+    $refl = $target['reflection'];
     $docComment = $refl->getDocComment() ?: '';
     $summary = extractSummary($docComment);
     $lede = firstParagraph($summary) ?: ($target['displayName'] . ' method.');
     $description = firstSentence($summary) ?: ($target['displayName'] . ' method.');
 
     $signature = renderSignature($target['displayName'], $refl);
-    $params = collectParams($refl, $docComment);
+    $params = $target['params'];
 
     $parametersBlock = $params === []
         ? ''
@@ -356,22 +330,18 @@ function buildMethodPage(array $target, string $examplesDir): string
         ? ''
         : "\n## Returns\n\n`{$returnType}`\n";
 
-    $errorsBlock = '';
-    if ($target['errorCodes'] !== []) {
-        $rows = array_map(
-            static fn (string $code): array => [
-                'code' => $code,
-                'when' => 'See [errors](../../../production/errors/) for the full description.',
-            ],
-            $target['errorCodes'],
-        );
-        $errorsBlock = "\n## Errors\n\n<ErrorTable errors={" . json_encode($rows, JSON_UNESCAPED_SLASHES) . "} />\n";
-    }
+    $rows = array_map(
+        static fn (string $code): array => [
+            'code' => $code,
+            'when' => 'See [errors](../../../production/errors/) for the full description.',
+        ],
+        $target['errorCodes'],
+    );
+    $errorsBlock = "\n## Errors\n\n<ErrorTable errors={" . json_encode($rows, JSON_UNESCAPED_SLASHES) . "} />\n";
 
-    $examplePath = $examplesDir . '/' . $target['example'];
+    $examplePath = $examplesDir . '/' . $target['slug'] . '.php';
     if (!is_file($examplePath)) {
-        fwrite(STDERR, "extractor: missing example {$examplePath}\n");
-        exit(1);
+        fail("missing example {$examplePath}");
     }
     $example = rtrim((string) file_get_contents($examplePath));
 
@@ -487,8 +457,8 @@ function sdkInternalErrors(): array
 
 /**
  * Known API codes, grouped as on the errors page. Together with
- * sdkInternalErrors() they must cover every PoliPageException constant;
- * assertErrorCodesMatchSdk() fails the build when they drift.
+ * sdkInternalErrors() they describe every code of the contract;
+ * assertErrorsPageMatchesContract() fails the build when they drift.
  *
  * @return array<string, list<array{code: string, when: string}>>
  */
@@ -499,7 +469,7 @@ function apiErrorGroups(): array
             ['code' => 'MISSING_API_KEY', 'when' => 'No API key in the request.'],
             ['code' => 'INVALID_API_KEY', 'when' => 'The API key is unknown, malformed or revoked, its environment is deleted, or its service account is disabled or deleted.'],
             ['code' => 'API_KEY_EXPIRED', 'when' => 'The key\'s expiry has passed.'],
-            ['code' => 'ACCOUNT_DELETION_SCHEDULED', 'when' => '`auth->whoami()` for an account scheduled for deletion (401 or 403). Not retryable.'],
+            ['code' => 'ACCOUNT_DELETION_SCHEDULED', 'when' => 'The account is scheduled for deletion (401 or 403). Not retryable.'],
             ['code' => 'ORGANIZATION_DELETION_SCHEDULED', 'when' => 'The organization is scheduled for deletion (401). Not retryable.'],
         ],
         'Organization state and permissions' => [
@@ -565,28 +535,22 @@ function documentedErrorCodes(): array
     return $codes;
 }
 
-function assertErrorCodesMatchSdk(): void
+function assertErrorsPageMatchesContract(ContractFile $contract): void
 {
     $documented = documentedErrorCodes();
-    $declared = array_values(array_unique(array_filter(
-        (new ReflectionClass(\PoliPage\PoliPageException::class))->getConstants(),
-        is_string(...),
-    )));
-    $missing = array_diff($declared, $documented);
-    $unknown = array_diff($documented, $declared);
-    if ($missing !== [] || $unknown !== [] || count($documented) !== count(array_unique($documented))) {
-        fwrite(STDERR, 'extractor: error codes out of sync with PoliPageException'
-            . ' (undocumented: ' . implode(', ', $missing) . '; not in the SDK: ' . implode(', ', $unknown) . ")\n");
-        exit(1);
+    $codes = $contract->codes();
+    $problems = [];
+    foreach (array_diff($codes, $documented) as $code) {
+        $problems[] = "the errors page has no description of {$code}";
     }
-    foreach (methodTargets() as $target) {
-        $codes = $target['errorCodes'];
-        $undocumented = array_diff($codes, $documented);
-        if ($undocumented !== [] || count($codes) !== count(array_unique($codes))) {
-            fwrite(STDERR, "extractor: {$target['slug']} error codes are duplicated or not on the errors page"
-                . ' (' . implode(', ', $undocumented) . ")\n");
-            exit(1);
-        }
+    foreach (array_diff($documented, $codes) as $code) {
+        $problems[] = "{$code} is described but not in the contract";
+    }
+    foreach (array_diff_assoc($documented, array_unique($documented)) as $code) {
+        $problems[] = "{$code} is described twice";
+    }
+    if ($problems !== []) {
+        fail(implode("\nextractor: ", $problems));
     }
 }
 
@@ -675,6 +639,8 @@ MDX;
 }
 
 /**
+ * @param list<array{slug: string, displayName: string}> $targets
+ *
  * @return array{
  *     language: string,
  *     package: array{kind: string, name: string, version: string},
@@ -685,10 +651,10 @@ MDX;
  *     errors: list<array{code: string}>,
  * }
  */
-function buildMetaSidecar(string $packageName, string $packageVersion): array
+function buildMetaSidecar(string $packageName, string $packageVersion, array $targets): array
 {
     $methods = [];
-    foreach (methodTargets() as $t) {
+    foreach ($targets as $t) {
         $methods[] = ['slug' => $t['slug'], 'name' => $t['displayName']];
     }
 
@@ -713,16 +679,17 @@ function buildMetaSidecar(string $packageName, string $packageVersion): array
 /**
  * @return list<array{name: string, type: string, required: bool, description: string}>
  */
-function collectParams(ReflectionFunctionAbstract $refl, string $docComment): array
+function collectParams(ReflectionFunctionAbstract $refl): array
 {
-    $paramDocs = parseParamDocs($docComment);
+    $paramDocs = parseParamDocs($refl->getDocComment() ?: '');
     $out = [];
     foreach ($refl->getParameters() as $param) {
         $out[] = [
             'name' => '$' . $param->getName(),
             'type' => renderType($param->getType()),
             'required' => !$param->isOptional() && !$param->allowsNull(),
-            'description' => $paramDocs[$param->getName()] ?? '(no description)',
+            // `ParamsTable` prints plain text: Markdown's backticks would show.
+            'description' => str_replace('`', '', $paramDocs[$param->getName()] ?? '(no description)'),
         ];
     }
 
@@ -739,7 +706,7 @@ function parseParamDocs(string $docComment): array
         return $out;
     }
     foreach (preg_split('/\R/', $docComment) ?: [] as $line) {
-        if (preg_match('/^\s*\*\s*@param\s+(?:\S+\s+)?\$([A-Za-z_][A-Za-z0-9_]*)\s*(.*)$/', $line, $m) === 1) {
+        if (preg_match('/^\s*\*\s*@param\s+(?:[^$]*\s)?\$([A-Za-z_][A-Za-z0-9_]*)\s*(.*)$/', $line, $m) === 1) {
             $out[$m[1]] = trim($m[2]);
         }
     }
@@ -851,8 +818,9 @@ function extractSummary(string $docComment): string
 
     $text = trim(implode("\n", $out));
 
-    // Strip inline phpDoc tags ({@see Foo}, {@inheritDoc}, etc.) — MDX
-    // would otherwise parse `{` as the start of a JSX expression.
+    // `{@see Foo}` becomes its name; other inline phpDoc tags ({@inheritDoc},
+    // etc.) go — MDX would otherwise parse `{` as the start of a JSX expression.
+    $text = preg_replace('/\{@see\s+([^}]+)\}/', '`$1`', $text) ?? $text;
     $text = preg_replace('/\{@\w+[^}]*\}/', '', $text) ?? $text;
 
     // Escape any remaining stray `{`/`}` so MDX doesn't try to parse them

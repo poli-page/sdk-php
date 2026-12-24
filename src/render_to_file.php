@@ -49,6 +49,10 @@ use PoliPage\Internal\Http\DownloadStream;
  * ), 'invoice.pdf');
  * ```
  *
+ * @param PoliPage    $client The client that renders.
+ * @param RenderInput $input  What to render, as for `render->pdf()`.
+ * @param string      $path   Where to write the PDF.
+ *
  * @throws PoliPageException with code IO_ERROR (`io_error`) when the file cannot be written:
  *                                   the target is not writable or not a regular file, or creating
  *                                   a parent directory, opening, writing or renaming it into place

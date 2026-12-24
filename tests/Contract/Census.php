@@ -18,12 +18,8 @@ final class Census
 {
     private const ROOT = __DIR__ . '/../..';
 
-    private const URL = 'https://raw.githubusercontent.com/poli-page/api-contract/%s/census/%s';
-
     /** What the census of a PHP SDK reads of `census/`. */
     private const FILES = ['census.py', 'requirements.txt', 'queries/php.scm'];
-
-    private const DOWNLOAD_ATTEMPTS = 4;
 
     private static ?string $installed = null;
 
@@ -66,16 +62,13 @@ final class Census
      */
     private static function install(): string
     {
-        if (preg_match('/^([0-9a-f]{40}) v/', self::read(self::ROOT . '/api-contract.pin'), $pin) !== 1) {
-            throw new ContractException("api-contract.pin: the first line must be '<40-hex commit> vX.Y.Z'");
-        }
         $directory = TemporaryDirectory::create('poli-page-census-');
         register_shutdown_function(static fn () => TemporaryDirectory::remove($directory));
         mkdir($directory . '/queries');
         foreach (self::FILES as $file) {
-            file_put_contents($directory . '/' . $file, self::download(sprintf(self::URL, $pin[1], $file)));
+            file_put_contents($directory . '/' . $file, ContractRepository::download('census/' . $file));
         }
-        Command::succeed([self::systemPython(), '-m', 'venv', $directory . '/venv'], $directory);
+        Command::succeed([ContractRepository::python(), '-m', 'venv', $directory . '/venv'], $directory);
         Command::succeed(
             [
                 self::venvPython($directory), '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
@@ -85,31 +78,6 @@ final class Census
         );
 
         return $directory;
-    }
-
-    private static function download(string $url): string
-    {
-        $context = stream_context_create(['http' => ['timeout' => 30]]);
-        for ($attempt = 1; $attempt <= self::DOWNLOAD_ATTEMPTS; $attempt++) {
-            $body = @file_get_contents($url, false, $context);
-            if ($body !== false) {
-                return $body;
-            }
-            sleep($attempt);
-        }
-        throw new ContractException('Cannot download ' . $url);
-    }
-
-    private static function systemPython(): string
-    {
-        // Windows has `python`, and may answer `python3` with a store stub.
-        foreach (['python3', 'python'] as $python) {
-            $check = [$python, '-c', 'import sys; sys.exit(sys.version_info < (3, 9))'];
-            if (Command::run($check, self::ROOT)[0] === 0) {
-                return $python;
-            }
-        }
-        throw new ContractException('The census needs Python 3.9 or newer: no python3 or python runs it');
     }
 
     private static function venvPython(string $census): string

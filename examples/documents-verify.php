@@ -10,8 +10,12 @@ $client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
 
 $path = $argv[1] ?? throw new RuntimeException('usage: documents-verify.php <file.pdf>');
 
-// The file is hashed here, in chunks; only the hash is sent.
-$result = $client->documents->verifyFile($path);
+if (!is_file($path) || !is_readable($path)) {
+    throw new RuntimeException("cannot read {$path}");
+}
+
+// Only the hash is sent. `verifyFile($path)` and `verifyBytes($pdf)` hash for you.
+$result = $client->documents->verify((string) hash_file('sha256', $path));
 
 if ($result->matches === []) {
     echo "no document of this key's scope has this PDF\n";

@@ -22,11 +22,13 @@ final class ContractFile
      * @param array<array-key, mixed>      $policy
      * @param list<string>                 $kinds  the `kind` of every case, in order
      * @param array<string, ContractCase>  $sdkCases
+     * @param array<array-key, mixed>      $document the whole file
      */
     private function __construct(
         public readonly array $policy,
         public readonly array $kinds,
         private readonly array $sdkCases,
+        private readonly array $document,
     ) {
     }
 
@@ -85,7 +87,7 @@ final class ContractFile
             $sdkCases[$sdkCase->id] = $sdkCase;
         }
 
-        return new self($policy, $kinds, $sdkCases);
+        return new self($policy, $kinds, $sdkCases, $assoc);
     }
 
     /**
@@ -170,6 +172,107 @@ final class ContractFile
         return $out;
     }
 
+    /**
+     * `sdkMethods`: the methods of every SDK, with the route each calls and
+     * its params, name to whether it is required.
+     *
+     * @return list<array{method: string, route: string, params: array<string, bool>}>
+     */
+    public function sdkMethods(): array
+    {
+        $out = [];
+        foreach ($this->rows('sdkMethods') as $row) {
+            $params = [];
+            foreach (is_array($row['params'] ?? null) ? $row['params'] : [] as $param) {
+                if (!is_array($param) || !is_string($param['name'] ?? null)) {
+                    throw new ContractException('contract.json: a param of sdkMethods has no name');
+                }
+                $params[$param['name']] = ($param['required'] ?? null) === true;
+            }
+            $out[] = ['method' => self::text($row, 'method'), 'route' => self::text($row, 'route'), 'params' => $params];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The methods each SDK builds on its own on top of the API's.
+     *
+     * @return list<string>
+     */
+    public function localHelpers(): array
+    {
+        $value = $this->document['localHelpers'] ?? null;
+        if (!is_array($value)) {
+            throw new ContractException('contract.json has no localHelpers list');
+        }
+
+        return array_values(array_filter($value, is_string(...)));
+    }
+
+    /**
+     * The codes the API answers on a route (`POST /v1/render`), those of every
+     * route (`*`) included.
+     *
+     * @return list<string>
+     */
+    public function routeCodes(string $route): array
+    {
+        $codes = [];
+        foreach ($this->rows('errors') as $row) {
+            $of = self::text($row, 'method') . ' ' . self::text($row, 'route');
+            if ($of === $route || $of === '* *') {
+                $codes[] = self::text($row, 'code');
+            }
+        }
+
+        return array_values(array_unique($codes));
+    }
+
+    /** Whether the success answer of the route has a JSON body. */
+    public function answersJson(string $route): bool
+    {
+        foreach ($this->rows('routes') as $row) {
+            if (self::text($row, 'method') . ' ' . self::text($row, 'path') !== $route) {
+                continue;
+            }
+            foreach (is_array($row['responses'] ?? null) ? $row['responses'] : [] as $response) {
+                if (is_array($response) && is_array($response['body'] ?? null)) {
+                    $status = $response['status'] ?? null;
+                    if (is_int($status) && $status < 300 && ($response['body']['kind'] ?? null) === 'json') {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+        throw new ContractException('contract.json has no route ' . $route);
+    }
+
+    /**
+     * Every code of the contract this SDK knows: the SDKs' own (`aborted` only
+     * with cancellation), the API's and the reserved ones.
+     *
+     * @return list<string>
+     */
+    public function codes(): array
+    {
+        $sdk = array_keys($this->sdkErrors());
+        if (!$this->runsCancellation()) {
+            $sdk = array_diff($sdk, ['aborted']);
+        }
+        $codes = $sdk;
+        foreach ([$this->policy['apiCodes'] ?? null, $this->document['reservedCodes'] ?? null] as $value) {
+            if (!is_array($value)) {
+                throw new ContractException('contract.json has no policy.apiCodes or reservedCodes object');
+            }
+            array_push($codes, ...array_map(strval(...), array_keys($value)));
+        }
+
+        return array_values(array_unique($codes));
+    }
+
     public function downloadNetworkMessage(): string
     {
         return $this->downloadMessage('networkMessage');
@@ -201,6 +304,34 @@ final class ContractFile
         }
 
         return $out;
+    }
+
+    /**
+     * @return list<array<array-key, mixed>>
+     */
+    private function rows(string $field): array
+    {
+        $value = $this->document[$field] ?? null;
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new ContractException(sprintf('contract.json: %s is not a list', $field));
+        }
+
+        return array_map(
+            static fn (mixed $row): array => is_array($row)
+                ? $row
+                : throw new ContractException(sprintf('contract.json: an entry of %s is not an object', $field)),
+            $value,
+        );
+    }
+
+    /**
+     * @param array<array-key, mixed> $row
+     */
+    private static function text(array $row, string $field): string
+    {
+        $value = $row[$field] ?? null;
+
+        return is_string($value) ? $value : throw new ContractException('contract.json: an entry has no ' . $field);
     }
 
     private function downloadMessage(string $field): string

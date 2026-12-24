@@ -45,6 +45,13 @@ pinned commit) on `surface.map` and `src/`, which fails on any method, param or
 error code that differs from the contract. They download it and its Python
 dependencies, so they need Python 3.9 or newer and network access.
 
+The API reference is generated: `scripts/extract-api/extract.php` takes its
+methods, params and error codes from `contract.json` (`POLI_CONTRACT`, else it
+downloads the pinned one), and the rest from the source. It needs the dev
+dependencies, and fails when the SDK and the contract differ or a code has no
+description on the errors page. `tests/Contract/DocsCoverageTest.php` checks the
+generated pages and runs the contract's `check-consumer.py docs`.
+
 ## Integration tests
 
 Integration tests hit the API at `POLI_PAGE_BASE_URL` (the SDK default,
