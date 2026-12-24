@@ -7,6 +7,7 @@ namespace PoliPage\Tests\Contract;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PoliPage\Tests\Support\Command;
 use PoliPage\Tests\Support\TemporaryDirectory;
 
 /**
@@ -257,7 +258,7 @@ final class DocsCoverageTest extends TestCase
         $directory = TemporaryDirectory::create('poli-page-docs-');
         try {
             file_put_contents($directory . '/check-consumer.py', ContractRepository::download('check-consumer.py'));
-            [$status, $output, $errors] = ContractRepository::execute(
+            [$status, $output, $errors] = Command::run(
                 [ContractRepository::python(), $directory . '/check-consumer.py', 'docs'],
                 self::ROOT,
                 ['POLI_CONTRACT' => ContractRepository::contractPath()],
@@ -284,7 +285,7 @@ final class DocsCoverageTest extends TestCase
      */
     private static function extract(string $contractPath): array
     {
-        return ContractRepository::execute(
+        return Command::run(
             [PHP_BINARY, self::ROOT . '/scripts/extract-api/extract.php'],
             self::ROOT,
             ['POLI_CONTRACT' => $contractPath],
@@ -345,7 +346,7 @@ final class DocsCoverageTest extends TestCase
 
     private static function git(string ...$arguments): string
     {
-        [$status, $output, $errors] = ContractRepository::execute(['git', ...array_values($arguments)], self::ROOT);
+        [$status, $output, $errors] = Command::run(['git', ...array_values($arguments)], self::ROOT);
         self::assertSame(0, $status, $errors);
 
         return $output;

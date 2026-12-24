@@ -19,6 +19,21 @@ final class TemporaryDirectory
         return $directory;
     }
 
+    /** Copies the tree under `$source` to `$target`, which must not exist. */
+    public static function copy(string $source, string $target): void
+    {
+        mkdir($target);
+        $entries = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($source, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST,
+        );
+        foreach ($entries as $entry) {
+            \assert($entry instanceof \SplFileInfo);
+            $copy = $target . substr($entry->getPathname(), strlen($source));
+            $entry->isDir() ? mkdir($copy) : copy($entry->getPathname(), $copy);
+        }
+    }
+
     /** Removes the directory and all it holds; a link is removed, not followed. */
     public static function remove(string $directory): void
     {
@@ -28,7 +43,15 @@ final class TemporaryDirectory
         );
         foreach ($entries as $entry) {
             \assert($entry instanceof \SplFileInfo);
-            $entry->isDir() && !$entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+            if ($entry->isDir() && !$entry->isLink()) {
+                rmdir($entry->getPathname());
+                continue;
+            }
+            // Git writes its objects read-only, which Windows refuses to unlink.
+            if (PHP_OS_FAMILY === 'Windows') {
+                chmod($entry->getPathname(), 0600);
+            }
+            unlink($entry->getPathname());
         }
         rmdir($directory);
     }

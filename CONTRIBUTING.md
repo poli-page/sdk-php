@@ -91,7 +91,9 @@ and creates the GitHub Release. There is no Packagist webhook. The script runs e
 for confirmation, and creates a local annotated tag; pushing the tag
 is left to you so you stay in the loop.
 
-1. Bump `VERSION` in `src/Internal/Version.php`.
+1. Check `VERSION` in `src/Internal/Version.php`: `main` already carries the
+   next release's. Change it, with the alias in the README's "Install from a
+   commit", when the next release gets another number.
 2. Move `[Unreleased]` → `[X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md`.
 3. If a MAJOR bump, add a section to `MIGRATION.md`.
 4. Commit `chore(release): X.Y.Z` on a clean main branch and push.
@@ -103,6 +105,9 @@ is left to you so you stay in the loop.
 6. Push the tag when ready: `git push origin vX.Y.Z`.
 7. Approve the `packagist-release` deployment when the workflow pauses; the
    workflow then notifies Packagist, which indexes the version within seconds.
+8. On `main`, set `VERSION` to the next patch (`X.Y.Z+1`), and the alias in the
+   README's "Install from a commit" with it, so a later commit does not install
+   as the release you just made.
 
 ### Local pre-push hook
 

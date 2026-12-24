@@ -1,0 +1,7 @@
+[user]
+	name = SDK tests
+	email = tests@example.invalid
+[commit]
+	gpgSign = false
+[tag]
+	gpgSign = false

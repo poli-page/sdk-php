@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PoliPage\Tests\Contract;
 
+use PoliPage\Tests\Support\Command;
 use PoliPage\Tests\Support\TemporaryDirectory;
 
 /**
@@ -67,38 +68,10 @@ final class ContractRepository
         // Windows has `python`, and may answer `python3` with a store stub.
         foreach (['python3', 'python'] as $python) {
             $check = [$python, '-c', 'import sys; sys.exit(sys.version_info < (3, 9))'];
-            if (self::execute($check, self::ROOT)[0] === 0) {
+            if (Command::run($check, self::ROOT)[0] === 0) {
                 return $python;
             }
         }
         throw new ContractException('The contract checks need Python 3.9 or newer: no python3 or python runs it');
-    }
-
-    /**
-     * @param list<string>          $command
-     * @param array<string, string> $env     added to this process's environment
-     *
-     * @return array{int, string, string} exit status, stdout, stderr
-     */
-    public static function execute(array $command, string $directory, array $env = []): array
-    {
-        $logs = TemporaryDirectory::create('poli-page-contract-');
-        try {
-            $process = @proc_open(
-                $command,
-                [1 => ['file', $logs . '/out', 'w'], 2 => ['file', $logs . '/err', 'w']],
-                $pipes,
-                $directory,
-                array_merge(getenv(), $env),
-            );
-            if (!is_resource($process)) {
-                return [127, '', 'cannot start ' . $command[0]];
-            }
-            $status = proc_close($process);
-
-            return [$status, (string) file_get_contents($logs . '/out'), (string) file_get_contents($logs . '/err')];
-        } finally {
-            TemporaryDirectory::remove($logs);
-        }
     }
 }

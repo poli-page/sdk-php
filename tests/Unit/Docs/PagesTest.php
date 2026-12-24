@@ -7,6 +7,7 @@ namespace PoliPage\Tests\Unit\Docs;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PoliPage\Internal\Version;
 
 /**
  * The pages whose PHP snippets are files under `examples/`, which
@@ -43,6 +44,8 @@ final class PagesTest extends TestCase
             'composer require poli-page/sdk symfony/http-client nyholm/psr7',
             'composer require poli-page/sdk php-http/curl-client nyholm/psr7',
             'composer require guzzlehttp/guzzle',
+            'composer config repositories.poli-page vcs https://github.com/poli-page/sdk-php',
+            'composer require "poli-page/sdk:dev-main#<sha> as ' . Version::VERSION . '"',
             'composer require symfony/http-client nyholm/psr7',
             'composer install',
             'export POLI_PAGE_API_KEY=pp_sandbox_x',

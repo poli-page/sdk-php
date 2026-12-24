@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PoliPage\Tests\Contract;
 
+use PoliPage\Tests\Support\Command;
 use PoliPage\Tests\Support\TemporaryDirectory;
 
 /**
@@ -43,7 +44,7 @@ final class Census
                 file_put_contents($copy . '/' . $file, str_replace($search, $replacement, $text));
             }
 
-            [$status, $output, $errors] = ContractRepository::execute(
+            [$status, $output, $errors] = Command::run(
                 [self::venvPython($census), $census . '/census.py'],
                 $copy,
                 ['POLI_CONTRACT' => (string) realpath($contractPath)],
@@ -67,8 +68,8 @@ final class Census
         foreach (self::FILES as $file) {
             file_put_contents($directory . '/' . $file, ContractRepository::download('census/' . $file));
         }
-        self::succeed([ContractRepository::python(), '-m', 'venv', $directory . '/venv'], $directory);
-        self::succeed(
+        Command::succeed([ContractRepository::python(), '-m', 'venv', $directory . '/venv'], $directory);
+        Command::succeed(
             [
                 self::venvPython($directory), '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
                 '--require-hashes', '-r', $directory . '/requirements.txt',
@@ -84,36 +85,10 @@ final class Census
         return $census . (PHP_OS_FAMILY === 'Windows' ? '/venv/Scripts/python.exe' : '/venv/bin/python');
     }
 
-    /**
-     * @param list<string> $command
-     */
-    private static function succeed(array $command, string $directory): void
-    {
-        [$status, $output, $errors] = ContractRepository::execute($command, $directory);
-        if ($status !== 0) {
-            throw new ContractException(sprintf(
-                '%s exited with %d: %s%s',
-                implode(' ', $command),
-                $status,
-                $output,
-                $errors,
-            ));
-        }
-    }
-
     private static function copySources(string $copy): void
     {
         copy(self::ROOT . '/surface.map', $copy . '/surface.map');
-        mkdir($copy . '/src');
-        $sources = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(self::ROOT . '/src', \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::SELF_FIRST,
-        );
-        foreach ($sources as $source) {
-            \assert($source instanceof \SplFileInfo);
-            $target = $copy . '/src' . substr($source->getPathname(), strlen(self::ROOT . '/src'));
-            $source->isDir() ? mkdir($target) : copy($source->getPathname(), $target);
-        }
+        TemporaryDirectory::copy(self::ROOT . '/src', $copy . '/src');
     }
 
     private static function read(string $path): string
