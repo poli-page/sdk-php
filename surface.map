@@ -1,0 +1,18 @@
+{
+	"sdk": "php",
+	"files": [
+		"src/Render.php",
+		"src/Documents.php",
+		"src/Auth.php",
+		"src/RenderInput.php",
+		"src/ThumbnailOptions.php"
+	],
+	"types": {
+		"render": ["Render"],
+		"documents": ["Documents"],
+		"auth": ["Auth"]
+	},
+	"codes": ["src/ErrorCode.php"],
+	"params": { "ThumbnailOptions": "thumbnails" },
+	"localParams": ["timeout", "idempotencyKey"]
+}
