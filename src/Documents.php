@@ -27,6 +27,8 @@ final class Documents
      *
      * Spec §6.1. GET /v1/documents/:id.
      *
+     * @param string $id The document's id.
+     *
      * @throws Exception\AuthenticationException   on 401
      * @throws Exception\PermissionDeniedException on 403
      * @throws Exception\NotFoundException         on 404
@@ -50,6 +52,8 @@ final class Documents
      *
      * Spec §6.2. GET /v1/documents/:id/preview.
      *
+     * @param string $id The document's id.
+     *
      * @throws PoliPageException see {@see get} for the failure modes
      */
     public function preview(string $id): DocumentPreviewResult
@@ -71,6 +75,9 @@ final class Documents
      * with none set) the body is `{}` and the API applies its defaults.
      *
      * Spec §6.3. POST /v1/documents/:id/thumbnails.
+     *
+     * @param string                $id      The document's id.
+     * @param ThumbnailOptions|null $options Size, format, quality and pages; the API's defaults when `null`.
      *
      * @return list<Thumbnail>
      *
@@ -115,6 +122,8 @@ final class Documents
      *
      * Spec §6.4. DELETE /v1/documents/:id.
      *
+     * @param string $id The document's id.
+     *
      * @throws PoliPageException see {@see get} for the failure modes
      */
     public function delete(string $id): void
@@ -132,6 +141,8 @@ final class Documents
      * `GET /.well-known/jwks.json` and use a JOSE library to do so.
      *
      * Spec §7.7. GET /v1/documents/:id/proof.
+     *
+     * @param string $id The document's id.
      *
      * @throws Exception\NotFoundException on 404 DOCUMENT_NOT_FOUND, or 404 PROOF_NOT_AVAILABLE
      *                                     (the document has no recorded hash)
@@ -155,6 +166,8 @@ final class Documents
      *
      * Spec §7.8. POST /v1/integrity/verify.
      *
+     * @param string $sha256 SHA-256 of the PDF, as 64 lowercase hex characters.
+     *
      * @throws PoliPageException see {@see get} for the failure modes
      */
     public function verify(string $sha256): VerifyResult
@@ -167,6 +180,8 @@ final class Documents
     /**
      * Hash `$bytes` with SHA-256, here, and call {@see verify}. The PDF is
      * never uploaded.
+     *
+     * @param string $bytes The bytes of the PDF.
      *
      * @throws PoliPageException see {@see get} for the failure modes
      */
@@ -185,6 +200,8 @@ final class Documents
      * FIFO, a socket or a device such as `/dev/stdin` is refused at once
      * instead of blocking on a writer that never comes. To hash a stream,
      * read it and pass the bytes to {@see verifyBytes}.
+     *
+     * @param string $path Path of the PDF file.
      *
      * @throws PoliPageException with code IO_ERROR (`io_error`) when the file cannot be read:
      *                           missing, not a regular file, unreadable. No status, the message

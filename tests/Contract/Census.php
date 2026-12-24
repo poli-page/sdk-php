@@ -17,12 +17,8 @@ final class Census
 {
     private const ROOT = __DIR__ . '/../..';
 
-    private const URL = 'https://raw.githubusercontent.com/poli-page/api-contract/%s/census/%s';
-
     /** What the census of a PHP SDK reads of `census/`. */
     private const FILES = ['census.py', 'requirements.txt', 'queries/php.scm'];
-
-    private const DOWNLOAD_ATTEMPTS = 4;
 
     private static ?string $installed = null;
 
@@ -47,7 +43,7 @@ final class Census
                 file_put_contents($copy . '/' . $file, str_replace($search, $replacement, $text));
             }
 
-            [$status, $output, $errors] = self::execute(
+            [$status, $output, $errors] = ContractRepository::execute(
                 [self::venvPython($census), $census . '/census.py'],
                 $copy,
                 ['POLI_CONTRACT' => (string) realpath($contractPath)],
@@ -65,16 +61,13 @@ final class Census
      */
     private static function install(): string
     {
-        if (preg_match('/^([0-9a-f]{40}) v/', self::read(self::ROOT . '/api-contract.pin'), $pin) !== 1) {
-            throw new ContractException("api-contract.pin: the first line must be '<40-hex commit> vX.Y.Z'");
-        }
         $directory = TemporaryDirectory::create('poli-page-census-');
         register_shutdown_function(static fn () => TemporaryDirectory::remove($directory));
         mkdir($directory . '/queries');
         foreach (self::FILES as $file) {
-            file_put_contents($directory . '/' . $file, self::download(sprintf(self::URL, $pin[1], $file)));
+            file_put_contents($directory . '/' . $file, ContractRepository::download('census/' . $file));
         }
-        self::succeed([self::systemPython(), '-m', 'venv', $directory . '/venv'], $directory);
+        self::succeed([ContractRepository::python(), '-m', 'venv', $directory . '/venv'], $directory);
         self::succeed(
             [
                 self::venvPython($directory), '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
@@ -84,31 +77,6 @@ final class Census
         );
 
         return $directory;
-    }
-
-    private static function download(string $url): string
-    {
-        $context = stream_context_create(['http' => ['timeout' => 30]]);
-        for ($attempt = 1; $attempt <= self::DOWNLOAD_ATTEMPTS; $attempt++) {
-            $body = @file_get_contents($url, false, $context);
-            if ($body !== false) {
-                return $body;
-            }
-            sleep($attempt);
-        }
-        throw new ContractException('Cannot download ' . $url);
-    }
-
-    private static function systemPython(): string
-    {
-        // Windows has `python`, and may answer `python3` with a store stub.
-        foreach (['python3', 'python'] as $python) {
-            $check = [$python, '-c', 'import sys; sys.exit(sys.version_info < (3, 9))'];
-            if (self::execute($check, self::ROOT)[0] === 0) {
-                return $python;
-            }
-        }
-        throw new ContractException('The census needs Python 3.9 or newer: no python3 or python runs it');
     }
 
     private static function venvPython(string $census): string
@@ -121,7 +89,7 @@ final class Census
      */
     private static function succeed(array $command, string $directory): void
     {
-        [$status, $output, $errors] = self::execute($command, $directory);
+        [$status, $output, $errors] = ContractRepository::execute($command, $directory);
         if ($status !== 0) {
             throw new ContractException(sprintf(
                 '%s exited with %d: %s%s',
@@ -130,34 +98,6 @@ final class Census
                 $output,
                 $errors,
             ));
-        }
-    }
-
-    /**
-     * @param list<string>          $command
-     * @param array<string, string> $env     added to this process's environment
-     *
-     * @return array{int, string, string} exit status, stdout, stderr
-     */
-    private static function execute(array $command, string $directory, array $env = []): array
-    {
-        $logs = TemporaryDirectory::create('poli-page-census-');
-        try {
-            $process = @proc_open(
-                $command,
-                [1 => ['file', $logs . '/out', 'w'], 2 => ['file', $logs . '/err', 'w']],
-                $pipes,
-                $directory,
-                array_merge(getenv(), $env),
-            );
-            if (!is_resource($process)) {
-                return [127, '', 'cannot start ' . $command[0]];
-            }
-            $status = proc_close($process);
-
-            return [$status, self::read($logs . '/out'), self::read($logs . '/err')];
-        } finally {
-            TemporaryDirectory::remove($logs);
         }
     }
 
