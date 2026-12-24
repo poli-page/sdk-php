@@ -7,6 +7,7 @@ namespace PoliPage\Tests\Contract;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PoliPage\Tests\Support\TemporaryDirectory;
 
 /**
  * Every file of `examples/` runs, in its own PHP process
@@ -190,22 +191,13 @@ final class ExamplesRunTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->cwd = sys_get_temp_dir() . '/poli-example-' . bin2hex(random_bytes(6));
-        mkdir($this->cwd);
+        $this->cwd = TemporaryDirectory::create('poli-example-');
         file_put_contents($this->cwd . '/invoice.pdf', 'placeholder');
     }
 
     protected function tearDown(): void
     {
-        $entries = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($this->cwd, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        /** @var \SplFileInfo $entry */
-        foreach ($entries as $entry) {
-            $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
-        }
-        rmdir($this->cwd);
+        TemporaryDirectory::remove($this->cwd);
     }
 
     /**

@@ -40,6 +40,11 @@ fail. To run them, download the `contract.json` of the commit
 `api-contract.pin` names and run
 `POLI_CONTRACT=<path to contract.json> composer test`.
 
+The contract tests also run the contract's census (`census/census.py` of the
+pinned commit) on `surface.map` and `src/`, which fails on any method, param or
+error code that differs from the contract. They download it and its Python
+dependencies, so they need Python 3.9 or newer and network access.
+
 ## Integration tests
 
 Integration tests hit the API at `POLI_PAGE_BASE_URL` (the SDK default,

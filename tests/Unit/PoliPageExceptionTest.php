@@ -171,12 +171,6 @@ final class PoliPageExceptionTest extends TestCase
         self::assertFalse((new GoneException('msg', 'DOCUMENT_GONE', 410))->isRetryable());
     }
 
-    public function testIsRetryableFalseForAborted(): void
-    {
-        $exception = new PoliPageException('aborted', PoliPageException::ABORTED);
-        self::assertFalse($exception->isRetryable());
-    }
-
     public function testTimeoutExtendsConnectionException(): void
     {
         $exception = new TimeoutException('boom', PoliPageException::TIMEOUT);
@@ -287,72 +281,6 @@ final class PoliPageExceptionTest extends TestCase
             self::assertFalse((new PoliPageException('m', $code, 503))->isRetryable(), $code);
             self::assertFalse((new PoliPageException('m', $code, 429))->isRetryable(), $code);
         }
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function knownApiCodes(): iterable
-    {
-        $codes = [
-            // kept
-            'MISSING_API_KEY', 'INVALID_API_KEY', 'ORGANIZATION_CANCELLED', 'ORGANIZATION_PURGED',
-            'FORBIDDEN', 'VALIDATION_ERROR', 'MISSING_DATA', 'MISSING_TEMPLATE_SLUG',
-            'PROJECT_REQUIRED_FOR_DOCUMENT', 'NOT_FOUND', 'DOCUMENT_NOT_FOUND', 'QUOTA_EXCEEDED',
-            'OVERAGE_CAP_EXCEEDED', 'INTERNAL_ERROR',
-            // added with environments
-            'PUBLISH_IN_PROGRESS', 'ENVIRONMENT_MISMATCH', 'PROJECT_NOT_IN_ENVIRONMENT',
-            'TEMPLATE_NOT_FOUND', 'DOCUMENT_GONE', 'ENVIRONMENT_PROTECTED',
-            'ORGANIZATION_PAYMENT_GRACE', 'EMPTY_DOCUMENT', 'STORAGE_ACCESS_DENIED',
-            'ORGANIZATION_MIGRATING', 'PROJECT_NOT_FOUND', 'TEMPLATE_ERROR',
-            'THUMBNAILS_NOT_AVAILABLE', 'RATE_LIMIT_EXCEEDED', 'RENDER_BODY_TOO_LARGE',
-            'DOCUMENT_TOO_LARGE', 'RENDER_TIMEOUT',
-            // added with the API contract
-            'TEMPLATE_UNSAFE',
-            // added with the API keys redesign (contract v0.17.0)
-            'API_KEY_EXPIRED', 'PROJECT_OUT_OF_SCOPE',
-            // added with project-level access (contract v0.18.0)
-            'PROJECT_ROLE_REQUIRED', 'PROJECT_ACCESS_REQUIRES_PRO',
-            // added with the document integrity proof (contract v0.19.0)
-            'PROOF_NOT_AVAILABLE', 'PROOF_SIGNING_UNAVAILABLE',
-            // added with auth->whoami() (contract v0.25.0)
-            'SESSION_EXPIRED', 'ACCOUNT_DELETION_SCHEDULED', 'NOT_A_MEMBER', 'MFA_ENROLMENT_REQUIRED',
-            'CLIENT_VERSION_UNSUPPORTED', 'MISSING_ORG_CONTEXT',
-        ];
-        foreach ($codes as $code) {
-            yield $code => [$code];
-        }
-    }
-
-    #[DataProvider('knownApiCodes')]
-    public function testKnownApiCodeIsAConstantCarryingItsWireValue(string $code): void
-    {
-        $constant = PoliPageException::class . '::' . $code;
-
-        self::assertTrue(\defined($constant), "missing known code {$code}");
-        self::assertSame($code, \constant($constant));
-    }
-
-    public function testKnownApiCodesAreExactlyTheFortyFourOfTheContract(): void
-    {
-        $sdkCodes = [
-            'invalid_options', 'network_error', 'timeout', 'aborted', 'unknown_error', 'DOWNLOAD_FAILED',
-            'invalid_response', 'io_error',
-        ];
-        $apiCodes = [];
-        foreach ((new \ReflectionClass(PoliPageException::class))->getConstants() as $value) {
-            if (\is_string($value) && !\in_array($value, $sdkCodes, true)) {
-                $apiCodes[$value] = $value;
-            }
-        }
-        $apiCodes = array_values($apiCodes);
-        sort($apiCodes);
-
-        $expected = array_keys(iterator_to_array(self::knownApiCodes()));
-        sort($expected);
-
-        self::assertCount(44, $expected);
-        self::assertSame($expected, $apiCodes);
     }
 
     /**

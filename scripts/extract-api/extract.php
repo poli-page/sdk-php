@@ -82,7 +82,7 @@ fwrite(STDOUT, "extractor: wrote {$referenceOut}\n");
  */
 function authErrorCodes(): array
 {
-    return ['MISSING_API_KEY', 'INVALID_API_KEY', 'API_KEY_EXPIRED', 'ORGANIZATION_PURGED'];
+    return ['MISSING_API_KEY', 'INVALID_API_KEY', 'API_KEY_EXPIRED', 'ORGANIZATION_DELETION_SCHEDULED', 'ORGANIZATION_PURGED'];
 }
 
 /**
@@ -96,14 +96,13 @@ function writeGateErrorCodes(): array
 }
 
 /**
- * Server and transport codes of every API call; `unknown_error` is an error
- * body without a code.
+ * Server and transport codes of every API call.
  *
  * @return list<string>
  */
 function serverErrorCodes(): array
 {
-    return ['STORAGE_ACCESS_DENIED', 'INTERNAL_ERROR', 'unknown_error', 'timeout', 'network_error'];
+    return ['STORAGE_ACCESS_DENIED', 'INTERNAL_ERROR', 'timeout', 'network_error'];
 }
 
 /**
@@ -119,8 +118,8 @@ function renderErrorCodes(): array
         'PROJECT_REQUIRED_FOR_DOCUMENT', 'invalid_options',
         ...authErrorCodes(), ...writeGateErrorCodes(),
         'RATE_LIMIT_EXCEEDED', 'VALIDATION_ERROR', 'RENDER_BODY_TOO_LARGE',
-        'PROJECT_OUT_OF_SCOPE', 'PROJECT_ROLE_REQUIRED', 'PROJECT_ACCESS_REQUIRES_PRO', 'PROJECT_NOT_FOUND', 'PROJECT_NOT_IN_ENVIRONMENT', 'TEMPLATE_NOT_FOUND',
-        'TEMPLATE_ERROR', 'TEMPLATE_UNSAFE', 'EMPTY_DOCUMENT', 'DOCUMENT_TOO_LARGE', 'RENDER_TIMEOUT',
+        'PROJECT_OUT_OF_SCOPE', 'PROJECT_ROLE_REQUIRED', 'PROJECT_ACCESS_REQUIRES_PRO', 'PROJECT_NOT_FOUND', 'PROJECT_NOT_IN_ENVIRONMENT', 'ENVIRONMENT_NOT_FOUND', 'TEMPLATE_NOT_FOUND',
+        'TEMPLATE_HTML_MISSING', 'STORAGE_ERROR', 'TEMPLATE_ERROR', 'TEMPLATE_UNSAFE', 'EMPTY_DOCUMENT', 'DOCUMENT_TOO_LARGE', 'RENDER_TIMEOUT',
         'QUOTA_EXCEEDED', 'OVERAGE_CAP_EXCEEDED', 'PUBLISH_IN_PROGRESS',
         ...serverErrorCodes(), 'invalid_response',
     ];
@@ -187,9 +186,7 @@ function methodTargets(): array
             'method' => 'whoami',
             'example' => 'auth-whoami.php',
             'errorCodes' => [
-                ...authErrorCodes(), 'SESSION_EXPIRED', 'ACCOUNT_DELETION_SCHEDULED', 'NOT_A_MEMBER',
-                'MFA_ENROLMENT_REQUIRED', 'MISSING_ORG_CONTEXT', 'CLIENT_VERSION_UNSUPPORTED',
-                ...serverErrorCodes(), 'invalid_response',
+                ...authErrorCodes(), 'ACCOUNT_DELETION_SCHEDULED', ...serverErrorCodes(), 'invalid_response',
             ],
         ],
         [
@@ -199,8 +196,8 @@ function methodTargets(): array
             'method' => 'get',
             'example' => 'documents-get.php',
             'errorCodes' => [
-                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', ...serverErrorCodes(),
-                'invalid_response',
+                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', 'STORAGE_ERROR',
+                ...serverErrorCodes(), 'invalid_response',
             ],
         ],
         [
@@ -210,7 +207,8 @@ function methodTargets(): array
             'method' => 'preview',
             'example' => 'documents-preview.php',
             'errorCodes' => [
-                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', ...serverErrorCodes(),
+                ...authErrorCodes(), 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', 'STORAGE_ERROR',
+                ...serverErrorCodes(),
             ],
         ],
         [
@@ -222,7 +220,7 @@ function methodTargets(): array
             'errorCodes' => [
                 'invalid_options', ...authErrorCodes(), ...writeGateErrorCodes(),
                 'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'DOCUMENT_GONE', 'THUMBNAILS_NOT_AVAILABLE',
-                'VALIDATION_ERROR', 'QUOTA_EXCEEDED', 'OVERAGE_CAP_EXCEEDED', ...serverErrorCodes(),
+                'VALIDATION_ERROR', 'QUOTA_EXCEEDED', 'OVERAGE_CAP_EXCEEDED', 'STORAGE_ERROR', ...serverErrorCodes(),
                 'invalid_response',
             ],
         ],
@@ -256,7 +254,7 @@ function methodTargets(): array
             'example' => 'documents-delete.php',
             'errorCodes' => [
                 ...authErrorCodes(), ...writeGateErrorCodes(),
-                'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'ENVIRONMENT_PROTECTED', ...serverErrorCodes(),
+                'DOCUMENT_NOT_FOUND', 'FORBIDDEN', 'ENVIRONMENT_PROTECTED', 'STORAGE_ERROR', ...serverErrorCodes(),
             ],
         ],
         [
@@ -433,6 +431,7 @@ function buildTypesPage(): string
         \PoliPage\IdentityOrganization::class,
         \PoliPage\IdentityServiceAccount::class,
         \PoliPage\Events\RetryEvent::class,
+        \PoliPage\ErrorCode::class,
     ];
 
     $blocks = [];
@@ -479,8 +478,6 @@ function sdkInternalErrors(): array
         ['code' => 'invalid_options', 'when' => 'Constructor or method arguments are missing or malformed (`apiKey is required`).'],
         ['code' => 'network_error',   'when' => 'TCP/TLS-level failure reaching the API, or a connection dropped while the answer is read (`Network request failed`; the HTTP library\'s exception is `getPrevious()`). Retryable.'],
         ['code' => 'timeout',         'when' => 'The request did not complete within `timeout` (`Request timed out after <ms>ms`). Retryable.'],
-        ['code' => 'aborted',         'when' => 'Caller-driven cancellation. Not retryable.'],
-        ['code' => 'unknown_error',   'when' => 'A catch-all for unexpected failures.'],
         ['code' => 'DOWNLOAD_FAILED', 'when' => 'The presigned PDF download failed: `Failed to download PDF: HTTP <status>` with the storage `status`; `Failed to download PDF: timeout` without one when it outlasted `timeout` (the whole download, or for `render->pdfStream()` the wait for the first byte or a gap between two chunks); `Failed to download PDF: network error` without one otherwise (no answer, or a connection dropped mid-body). Never retryable, whatever the storage status.'],
         ['code' => 'invalid_response', 'when' => 'A 2xx answer whose body is not JSON, from a method that expects JSON (`Invalid response: HTTP <status> body is not JSON`, the real 2xx as `status`). Raised as `InvalidResponseException`; `toPayload()` answers 502 for it. Not retryable.'],
         ['code' => 'io_error',        'when' => '`renderToFile()` could not write the file (`Failed to write PDF: <path>: <reason>`, no status, PHP\'s error as `getPrevious()`), or the target is not a regular file or not writable (refused before any API call); the target file is left untouched. Or `documents->verifyFile()` could not read its input (`Failed to read file: <path>: <reason>`, `not a regular file` for a directory, FIFO, socket or device; no request is sent). Not retryable.'],
@@ -502,8 +499,8 @@ function apiErrorGroups(): array
             ['code' => 'MISSING_API_KEY', 'when' => 'No API key in the request.'],
             ['code' => 'INVALID_API_KEY', 'when' => 'The API key is unknown, malformed or revoked, its environment is deleted, or its service account is disabled or deleted.'],
             ['code' => 'API_KEY_EXPIRED', 'when' => 'The key\'s expiry has passed.'],
-            ['code' => 'SESSION_EXPIRED', 'when' => '`auth->whoami()` with a session whose expiry has passed (401). Not retryable.'],
             ['code' => 'ACCOUNT_DELETION_SCHEDULED', 'when' => '`auth->whoami()` for an account scheduled for deletion (401 or 403). Not retryable.'],
+            ['code' => 'ORGANIZATION_DELETION_SCHEDULED', 'when' => 'The organization is scheduled for deletion (401). Not retryable.'],
         ],
         'Organization state and permissions' => [
             ['code' => 'ORGANIZATION_PAYMENT_GRACE', 'when' => 'The organization is in payment grace: read-only, writes are refused.'],
@@ -517,14 +514,12 @@ function apiErrorGroups(): array
             ['code' => 'ENVIRONMENT_PROTECTED',      'when' => '`documents->delete` in a protected environment without the owner or admin role.'],
             ['code' => 'THUMBNAILS_NOT_AVAILABLE',   'when' => '`documents->thumbnails` on a tier without thumbnails.'],
             ['code' => 'PROOF_NOT_AVAILABLE',        'when' => '`documents->proof` on a document with no recorded hash (404). Not retryable.'],
-            ['code' => 'NOT_A_MEMBER',               'when' => '`auth->whoami()` for a principal that is not a member of the organization (403). Not retryable.'],
-            ['code' => 'MFA_ENROLMENT_REQUIRED',     'when' => '`auth->whoami()` where the organization requires multi-factor authentication and the principal has none (403). Not retryable.'],
-            ['code' => 'CLIENT_VERSION_UNSUPPORTED', 'when' => 'The API no longer supports this SDK version (426). Not retryable: upgrade the SDK.'],
         ],
         'Not found' => [
             ['code' => 'NOT_FOUND',                  'when' => 'Generic not found, e.g. an unknown route.'],
             ['code' => 'PROJECT_NOT_FOUND',          'when' => 'No project with this slug in the organization.'],
             ['code' => 'PROJECT_NOT_IN_ENVIRONMENT', 'when' => 'The project is not published in the key\'s environment, or was removed from it.'],
+            ['code' => 'ENVIRONMENT_NOT_FOUND',      'when' => 'The environment to render in was not found (404). Not retryable.'],
             ['code' => 'TEMPLATE_NOT_FOUND',         'when' => 'The template is absent from the project\'s copy in the key\'s environment.'],
             ['code' => 'DOCUMENT_NOT_FOUND',         'when' => 'No stored document matches the supplied id.'],
             ['code' => 'DOCUMENT_GONE',              'when' => 'The document was deleted, or is a `sandbox` document older than 30 days.'],
@@ -540,7 +535,6 @@ function apiErrorGroups(): array
             ['code' => 'ENVIRONMENT_MISMATCH',          'when' => 'The request named another environment than the key\'s. The SDK never sends one.'],
             ['code' => 'RENDER_BODY_TOO_LARGE',         'when' => 'The request body is over the API\'s size limit.'],
             ['code' => 'DOCUMENT_TOO_LARGE',            'when' => 'The document exceeds an engine limit.'],
-            ['code' => 'MISSING_ORG_CONTEXT',           'when' => '`auth->whoami()` with a request that names no organization (400). Not retryable.'],
         ],
         'Rate and quota' => [
             ['code' => 'RATE_LIMIT_EXCEEDED',  'when' => 'Too many requests for this key. Retryable.'],
@@ -549,6 +543,8 @@ function apiErrorGroups(): array
         ],
         'Server' => [
             ['code' => 'STORAGE_ACCESS_DENIED', 'when' => 'The organization\'s own storage bucket refuses access (502). Not retryable: restore the bucket role, then call again.'],
+            ['code' => 'STORAGE_ERROR',         'when' => 'The API\'s storage failed (500). Retryable.'],
+            ['code' => 'TEMPLATE_HTML_MISSING', 'when' => 'The template has no HTML to render (500). Retryable.'],
             ['code' => 'PUBLISH_IN_PROGRESS',   'when' => 'The project is being published into this environment; honours `Retry-After`. Retryable.'],
             ['code' => 'RENDER_TIMEOUT',        'when' => 'The engine\'s time budget expired. Retryable.'],
             ['code' => 'PROOF_SIGNING_UNAVAILABLE', 'when' => '`documents->proof` could not sign the proof right now (503). Retryable.'],
@@ -625,7 +621,7 @@ description: All error codes raised by PoliPageException, plus the exception hie
 
 import ErrorTable from '@preset/components/ErrorTable.astro';
 
-Every failure thrown by the SDK is an instance of `PoliPage\\PoliPageException` with an `errorCode`. SDK-internal codes are lowercase; codes from the API are uppercase. Specialized subclasses under `PoliPage\\Exception\\*` narrow by HTTP status.
+Every failure thrown by the SDK is an instance of `PoliPage\\PoliPageException` with an `errorCode`. SDK-internal codes are lowercase; codes from the API are uppercase. Specialized subclasses under `PoliPage\\Exception\\*` narrow by HTTP status. An error body that names no code has `errorCode` `unknown_error`.
 
 ## SDK-internal
 

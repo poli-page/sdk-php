@@ -5,6 +5,23 @@ The package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 before 1.0.0 a breaking change ships in a minor bump (0.9.x → 0.10.0), from
 1.0.0 on only in a major bump, and it always comes with an entry here.
 
+## From 0.19.0 to 0.29.0
+
+### `ABORTED` and `UNKNOWN_ERROR` are gone
+
+`PoliPageException::ABORTED` and `PoliPageException::UNKNOWN_ERROR` are not
+codes of the API contract, and reading them is now a PHP `Error`. The SDK never
+raised `aborted`: delete that branch. An error body that names no code still has
+`errorCode` `unknown_error`: compare with the string.
+
+```php
+// 0.19.0
+if ($e->errorCode === PoliPageException::UNKNOWN_ERROR) {
+
+// 0.29.0
+if ($e->errorCode === 'unknown_error') {
+```
+
 ## From 0.13.0 to 0.13.1
 
 A patch: `renderToFile()` now follows the target rules of the other Poli
