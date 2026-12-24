@@ -95,9 +95,14 @@ final class DocsCoverageTest extends TestCase
         self::assertStringNotContainsString('(no description)', $page);
 
         $routeCodes = [];
-        foreach (self::contract()['errors'] as $error) {
-            if (in_array($error['method'] . ' ' . $error['route'], [$route, '* *'], true)) {
-                $routeCodes[] = $error['code'];
+        foreach (self::contract('errors') as $error) {
+            self::assertIsArray($error);
+            ['method' => $method, 'route' => $path, 'code' => $code] = $error;
+            self::assertIsString($method);
+            self::assertIsString($path);
+            self::assertIsString($code);
+            if (in_array($method . ' ' . $path, [$route, '* *'], true)) {
+                $routeCodes[] = $code;
             }
         }
         self::assertNotSame([], $routeCodes, $route);
@@ -110,8 +115,10 @@ final class DocsCoverageTest extends TestCase
 
     public function testThereIsOnePagePerMethod(): void
     {
-        $contract = self::contract();
-        $methods = [...array_column($contract['sdkMethods'], 'method'), ...$contract['localHelpers']];
+        $methods = array_filter(
+            [...array_column(self::contract('sdkMethods'), 'method'), ...self::contract('localHelpers')],
+            is_string(...),
+        );
         $slugs = array_map(
             static fn (string $method): string => strtolower(
                 (string) preg_replace(['/(?<=[a-z0-9])(?=[A-Z])/', '/\./'], '-', $method),
@@ -121,10 +128,9 @@ final class DocsCoverageTest extends TestCase
         $slugs[] = 'render-to-file';
 
         self::page('client.mdx');
-        $pages = array_map(
-            static fn (string $path): string => basename($path, '.mdx'),
-            glob(self::REFERENCE . '/methods/*.mdx') ?: [],
-        );
+        $files = glob(self::REFERENCE . '/methods/*.mdx');
+        self::assertIsArray($files);
+        $pages = array_map(static fn (string $path): string => basename($path, '.mdx'), $files);
         self::assertEqualsCanonicalizing($slugs, $pages);
         self::assertEqualsCanonicalizing($slugs, array_column(iterator_to_array(self::methodPages(), false), 0));
 
@@ -135,12 +141,11 @@ final class DocsCoverageTest extends TestCase
 
     public function testErrorsPageListsTheCodesOfTheContract(): void
     {
-        $contract = self::contract();
-        $sdk = array_diff(array_keys($contract['policy']['sdkErrors']), ['aborted']);
+        $sdk = array_diff(array_keys(self::contract('policy', 'sdkErrors')), ['aborted']);
         $codes = array_unique([
             ...$sdk,
-            ...array_keys($contract['policy']['apiCodes']),
-            ...array_keys($contract['reservedCodes']),
+            ...array_keys(self::contract('policy', 'apiCodes')),
+            ...array_keys(self::contract('reservedCodes')),
         ]);
 
         preg_match_all('/<ErrorTable errors=\{(\[.*\])\} \/>/', self::page('errors.mdx'), $tables);
@@ -248,7 +253,7 @@ final class DocsCoverageTest extends TestCase
     /**
      * The rows of a table component of a method page; none when it has no table.
      *
-     * @return list<array<string, mixed>>
+     * @return array<array-key, mixed>
      */
     private static function table(string $page, string $component): array
     {
@@ -256,20 +261,33 @@ final class DocsCoverageTest extends TestCase
             return [];
         }
 
-        return json_decode($table[1], true, 512, JSON_THROW_ON_ERROR);
+        $rows = json_decode($table[1], true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($rows);
+
+        return $rows;
     }
 
     /**
-     * @return array<string, mixed>
+     * The list or object of `contract.json` under these keys, read without the
+     * helpers the extractor uses.
+     *
+     * @return array<array-key, mixed>
      */
-    private static function contract(): array
+    private static function contract(string ...$keys): array
     {
-        return json_decode(self::read(ContractRepository::contractPath()), true, 512, JSON_THROW_ON_ERROR);
+        $value = json_decode(self::read(ContractRepository::contractPath()), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($keys as $key) {
+            self::assertIsArray($value);
+            $value = $value[$key] ?? null;
+        }
+        self::assertIsArray($value, implode('.', $keys));
+
+        return $value;
     }
 
     private static function git(string ...$arguments): string
     {
-        [$status, $output, $errors] = ContractRepository::execute(['git', ...$arguments], self::ROOT);
+        [$status, $output, $errors] = ContractRepository::execute(['git', ...array_values($arguments)], self::ROOT);
         self::assertSame(0, $status, $errors);
 
         return $output;

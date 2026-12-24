@@ -46,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The contract tests also run the contract's census on `surface.map` and `src/`:
   they fail on a method, param or error code that the SDK lacks or has beyond the
   contract. They need Python 3.9 or newer and network access.
+- The API reference takes its methods, params and error codes from the contract,
+  so the error list of each method page changed. It gains pages for
+  `documents->verifyBytes()` and `verifyFile()`, and the tests run the contract's
+  docs coverage check (`check-consumer.py docs`).
 
 ### Removed
 

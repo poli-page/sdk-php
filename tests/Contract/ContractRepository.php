@@ -48,7 +48,9 @@ final class ContractRepository
     {
         $path = getenv('POLI_CONTRACT');
         if (is_string($path) && $path !== '') {
-            return (string) (realpath($path) ?: $path);
+            $real = realpath($path);
+
+            return $real === false ? $path : $real;
         }
         if (self::$contract === null) {
             $directory = TemporaryDirectory::create('poli-page-contract-');
