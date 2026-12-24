@@ -4,7 +4,8 @@
  * scripts/public-symbols.php — the public symbols of an SDK source tree, one
  * per line, sorted: the classes, their public methods, constants and
  * properties (inherited ones too), and the functions. What is under
- * `PoliPage\Internal` or marked `@internal` is not public.
+ * `PoliPage\Internal` or marked `@internal` is not public, nor is a method an
+ * internal type declares.
  *
  * Usage: php scripts/public-symbols.php <src directory>
  *
@@ -50,6 +51,10 @@ foreach ($files as $file) {
     }
     $symbols[] = $name;
     foreach (array_filter($class->getMethods(ReflectionMethod::IS_PUBLIC), $public) as $method) {
+        // PoliPage implements the internal Transport, so those methods must be public.
+        if ($method->hasPrototype() && str_starts_with($method->getPrototype()->class, 'PoliPage\\Internal\\')) {
+            continue;
+        }
         $symbols[] = "$name::{$method->getName()}()";
     }
     foreach (array_filter($class->getReflectionConstants(ReflectionClassConstant::IS_PUBLIC), $public) as $constant) {

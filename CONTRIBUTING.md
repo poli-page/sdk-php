@@ -98,6 +98,9 @@ is left to you so you stay in the loop.
 6. Push the tag when ready: `git push origin vX.Y.Z`.
 7. Approve the `packagist-release` deployment when the workflow pauses; the
    workflow then notifies Packagist, which indexes the version within seconds.
+8. On `main`, set `VERSION` to the next patch (`X.Y.Z+1`), and the alias in the
+   README's "Install from a commit" with it, so a later commit does not install
+   as the release you just made.
 
 ### Local pre-push hook
 

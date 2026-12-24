@@ -16,7 +16,7 @@ A release that removes a public symbol of the last one is a major bump (before
 1.0.0, a minor). `scripts/check-contract-version.sh`, which both of the above
 run, compares the public symbols of `src/` with those of the highest stable tag
 below the release, and names what is gone. What is under `PoliPage\Internal` or
-marked `@internal` is not public.
+marked `@internal` is not public, nor is a method an internal type declares.
 
 `main` carries the version of the next release in `src/Internal/Version.php`,
 and the [README](README.md#install-from-a-commit) installs a commit under it.

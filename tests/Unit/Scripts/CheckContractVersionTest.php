@@ -25,13 +25,14 @@ final class CheckContractVersionTest extends TestCase
         'Client.php' => <<<'PHP'
             <?php
             namespace PoliPage;
-            final class Client
+            final class Client implements Internal\Wire
             {
                 public const LIMIT = 1;
                 public const CODE = 'code';
                 public string $name = '';
                 public function render(): void {}
                 public function close(): void {}
+                public function send(): void {}
                 /** @internal */
                 public function wire(): void {}
                 private function retry(): void {}
@@ -40,6 +41,8 @@ final class CheckContractVersionTest extends TestCase
         'Gone.php' => "<?php\nnamespace PoliPage;\nfinal class Gone {}\n",
         'helpers.php' => "<?php\nnamespace PoliPage;\nfunction renderToFile(): void {}\n",
         'Internal/Helper.php' => "<?php\nnamespace PoliPage\\Internal;\nfinal class Helper {}\n",
+        // Public on the class that implements it, and no more public for that.
+        'Internal/Wire.php' => "<?php\nnamespace PoliPage\\Internal;\ninterface Wire\n{\n    public function send(): void;\n}\n",
         'Internal/Version.php' => "<?php\nnamespace PoliPage\\Internal;\n"
             . "final class Version\n{\n    public const VERSION = '0.2.1';\n}\n",
     ];
@@ -171,16 +174,21 @@ final class CheckContractVersionTest extends TestCase
     }
 
     /** The Release workflow's checkout: one commit, no tags. */
-    public function testAShallowCloneFetchesTheLastRelease(): void
+    public function testAShallowCheckoutFetchesTheLastRelease(): void
     {
         $this->sdk->git('tag', 'v0.2.0');
         $this->write(self::REMOVING);
         $this->sdk->commit('removes symbols');
-        $clone = $this->temporary . '/clone';
-        $url = 'file://' . $this->sdk->directory;
-        $this->sdk->git('clone', '--quiet', '--depth', '1', '--no-tags', $url, $clone);
+        // Fetched as the workflow's checkout does it. PHPStan 2.0.0 cannot analyse
+        // a file that passes git's subcommand for a copy as a string: PHP 8.5 has
+        // a function of that name, whose stub it cannot parse.
+        mkdir($this->temporary . '/checkout');
+        $checkout = new GitRepository($this->temporary . '/checkout');
+        $checkout->git('remote', 'add', 'origin', 'file://' . $this->sdk->directory);
+        $checkout->git('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', 'main');
+        $checkout->git('checkout', '--quiet', 'FETCH_HEAD');
 
-        [$status, , $errors] = $this->check($clone, '0.2.1');
+        [$status, , $errors] = $this->check($checkout->directory, '0.2.1');
 
         self::assertSame(1, $status, $errors);
         self::assertStringContainsString('removes public symbols of v0.2.0', $errors);

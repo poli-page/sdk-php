@@ -47,7 +47,7 @@ composer config repositories.poli-page vcs https://github.com/poli-page/sdk-php
 composer require "poli-page/sdk:dev-main#<sha> as 0.29.0"
 ```
 
-`0.29.0` is `Version::VERSION` of that commit, and the alias is what lets a package that requires `poli-page/sdk:^0.29` accept it. Composer reads an alias from the root `composer.json` only, so every app that installs such a package repeats both lines itself. You still need a PSR-18 client, as above. Go back to a plain version constraint once the release is out.
+`0.29.0` is `Version::VERSION` of that commit, and the alias is what lets a package that requires `poli-page/sdk:^0.29` accept it. Composer reads an alias from the root `composer.json` only, so every app that installs such a package repeats both lines itself. It also reads the SDK's requirements and autoload rules from the current tip of `main`, not from `<sha>`, so move `<sha>` forward when they change. You still need a PSR-18 client, as above. Go back to a plain version constraint once the release is out.
 
 ## Quick start
 
