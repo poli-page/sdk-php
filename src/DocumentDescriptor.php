@@ -33,11 +33,19 @@ use PoliPage\Internal\Transport;
  * The SDK never compares `deleteAfter` with its own clock: a document past
  * it is the API's `410 DOCUMENT_GONE`.
  *
+ * `diagnostics` lists what the render did silently (a clipped element, a
+ * missing asset, a dropped font). It is empty when the render reported
+ * nothing, and `null` when the answer has no such field
+ * (`$client->documents->get(...)`, or an older API).
+ *
  * The presigned URL has a 15-minute TTL; on `DOWNLOAD_FAILED`, call
  * `$client->documents->get($documentId)` to obtain a fresh URL (Phase 4).
  */
 final readonly class DocumentDescriptor
 {
+    /**
+     * @param list<Diagnostic>|null $diagnostics
+     */
     public function __construct(
         public string $documentId,
         public string $organizationId,
@@ -59,6 +67,7 @@ final readonly class DocumentDescriptor
         public string $expiresAt,
         public ?string $deleteAfter,
         public string $storage,
+        public ?array $diagnostics,
         /** @internal Transport back-reference; not exposed via getters. */
         private Transport $transport,
     ) {
@@ -118,6 +127,7 @@ final readonly class DocumentDescriptor
             expiresAt: self::stringField($raw, 'expiresAt'),
             deleteAfter: self::nullableStringField($raw, 'deleteAfter'),
             storage: self::nullableStringField($raw, 'storage') ?? '',
+            diagnostics: self::diagnosticsField($raw),
             transport: $transport,
         );
     }
@@ -177,6 +187,32 @@ final readonly class DocumentDescriptor
         }
         /** @var array<string, mixed> $value */
         return $value;
+    }
+
+    /**
+     * @param array<array-key, mixed> $raw
+     *
+     * @return list<Diagnostic>|null
+     */
+    private static function diagnosticsField(array $raw): ?array
+    {
+        $value = $raw['diagnostics'] ?? null;
+        if ($value === null) {
+            return null;
+        }
+        if (!is_array($value) || !array_is_list($value)) {
+            throw self::shapeError('diagnostics', 'list|null', $value);
+        }
+
+        $diagnostics = [];
+        foreach ($value as $index => $entry) {
+            if (!is_array($entry)) {
+                throw self::shapeError("diagnostics[{$index}]", 'object', $entry);
+            }
+            $diagnostics[] = Diagnostic::fromWire($entry);
+        }
+
+        return $diagnostics;
     }
 
     private static function shapeError(string $field, string $expected, mixed $actual): PoliPageException

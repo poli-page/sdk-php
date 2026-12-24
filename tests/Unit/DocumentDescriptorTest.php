@@ -7,12 +7,14 @@ namespace PoliPage\Tests\Unit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PoliPage\Diagnostic;
 use PoliPage\DocumentDescriptor;
 use PoliPage\PoliPageException;
 use PoliPage\RenderMetadata;
 use PoliPage\Tests\Support\FakeTransport;
 
 #[CoversClass(DocumentDescriptor::class)]
+#[CoversClass(Diagnostic::class)]
 final class DocumentDescriptorTest extends TestCase
 {
     public function testFromWireBuildsCompleteDescriptor(): void
@@ -145,6 +147,83 @@ final class DocumentDescriptorTest extends TestCase
         $this->expectException(PoliPageException::class);
         $this->expectExceptionMessage('field "storage" must be string|null, got int');
         DocumentDescriptor::fromWire($payload, new FakeTransport());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<Diagnostic>|null}>
+     */
+    public static function diagnosticsCases(): iterable
+    {
+        yield 'a render that reports nothing' => [['diagnostics' => []], []];
+        yield 'a clipped element' => [
+            ['diagnostics' => [['kind' => 'clipped', 'message' => 'Element is clipped', 'elementId' => 'total']]],
+            [new Diagnostic('clipped', 'Element is clipped', 'total', null)],
+        ];
+        yield 'a missing asset' => [
+            ['diagnostics' => [['kind' => 'missing-asset', 'message' => 'Asset not found', 'path' => 'img/logo.png']]],
+            [new Diagnostic('missing-asset', 'Asset not found', null, 'img/logo.png')],
+        ];
+        yield 'a dropped font, after another entry' => [
+            ['diagnostics' => [
+                ['kind' => 'clipped', 'message' => 'Element is clipped', 'elementId' => 'total'],
+                ['kind' => 'dropped-font', 'message' => 'Font dropped', 'path' => 'fonts/a.woff2'],
+            ]],
+            [
+                new Diagnostic('clipped', 'Element is clipped', 'total', null),
+                new Diagnostic('dropped-font', 'Font dropped', null, 'fonts/a.woff2'),
+            ],
+        ];
+        yield 'an unknown kind is kept' => [
+            ['diagnostics' => [['kind' => 'overflowed', 'message' => 'Something new']]],
+            [new Diagnostic('overflowed', 'Something new', null, null)],
+        ];
+        yield 'no field' => [[], null];
+    }
+
+    /**
+     * @param array<string, mixed>  $fields
+     * @param list<Diagnostic>|null $expected
+     */
+    #[DataProvider('diagnosticsCases')]
+    public function testFromWireReadsDiagnostics(array $fields, ?array $expected): void
+    {
+        $descriptor = DocumentDescriptor::fromWire(array_replace(self::wirePayload(), $fields), new FakeTransport());
+
+        self::assertEquals($expected, $descriptor->diagnostics);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function malformedDiagnosticsCases(): iterable
+    {
+        $entry = 'Unexpected diagnostic wire shape';
+
+        yield 'not an array' => ['none', 'field "diagnostics" must be list|null, got string'];
+        yield 'an object instead of a list' => [
+            ['kind' => 'clipped', 'message' => 'm'],
+            'field "diagnostics" must be list|null, got array',
+        ];
+        yield 'an entry that is not an object' => [['clipped'], 'field "diagnostics[0]" must be object, got string'];
+        yield 'an entry without a kind' => [[['message' => 'm']], $entry];
+        yield 'an entry without a message' => [[['kind' => 'clipped']], $entry];
+        yield 'a non-string elementId' => [[['kind' => 'clipped', 'message' => 'm', 'elementId' => 1]], $entry];
+        yield 'a non-string path' => [[['kind' => 'missing-asset', 'message' => 'm', 'path' => 1]], $entry];
+    }
+
+    #[DataProvider('malformedDiagnosticsCases')]
+    public function testFromWireThrowsOnMalformedDiagnostics(mixed $diagnostics, string $message): void
+    {
+        $payload = self::wirePayload();
+        $payload['diagnostics'] = $diagnostics;
+
+        try {
+            DocumentDescriptor::fromWire($payload, new FakeTransport());
+            self::fail('Expected a PoliPageException');
+        } catch (PoliPageException $e) {
+            self::assertSame(PoliPageException::INTERNAL_ERROR, $e->errorCode);
+            self::assertStringContainsString($message, $e->getMessage());
+        }
     }
 
     public function testHasNoVersionField(): void

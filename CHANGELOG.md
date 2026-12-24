@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or `null` when it is kept) and `DocumentDescriptor::$storage` (`ephemeral` or
   `permanent`, any other value returned as is), on `render->document()` and
   `documents->get()`. An API that sends neither field reads as `null` and `''`.
+- `DocumentDescriptor::$diagnostics`, the list of what a render did silently, one
+  `Diagnostic` each: `kind` (`clipped`, `missing-asset`, `dropped-font`, any other
+  value returned as is), `message`, `elementId` and `path` (`null` when not sent).
+  `null` when the answer has no `diagnostics` field, as on `documents->get()`.
 
 ### Changed
 

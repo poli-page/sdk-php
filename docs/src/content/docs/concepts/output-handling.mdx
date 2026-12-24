@@ -57,6 +57,16 @@ The descriptor also says how long the document is kept. `storage` is `ephemeral`
 
 <Code code={documentLifetime} lang="php" />
 
+A render can succeed and still have done something silently. `diagnostics` on the descriptor returned by `render->document()` lists it, one `Diagnostic` per entry, with a `kind` and a `message`:
+
+| `kind` | What happened | Also sent |
+|---|---|---|
+| `clipped` | an element was clipped | `elementId` |
+| `missing-asset` | an asset is missing | `path` |
+| `dropped-font` | a font was dropped | `path` |
+
+A kind the API adds later is returned as is, so keep a default branch when you switch on `kind`. `elementId` and `path` are `null` when not sent. `diagnostics` is an empty list when the render reported nothing, and `null` when the answer has no such field (`documents->get()`, or an older API).
+
 ## Example
 
 <Code code={renderToFile} lang="php" />
