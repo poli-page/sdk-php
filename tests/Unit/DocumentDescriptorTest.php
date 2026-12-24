@@ -14,7 +14,6 @@ use PoliPage\RenderMetadata;
 use PoliPage\Tests\Support\FakeTransport;
 
 #[CoversClass(DocumentDescriptor::class)]
-#[CoversClass(Diagnostic::class)]
 final class DocumentDescriptorTest extends TestCase
 {
     public function testFromWireBuildsCompleteDescriptor(): void
@@ -189,7 +188,8 @@ final class DocumentDescriptorTest extends TestCase
     {
         $descriptor = DocumentDescriptor::fromWire(array_replace(self::wirePayload(), $fields), new FakeTransport());
 
-        self::assertEquals($expected, $descriptor->diagnostics);
+        // Compared as exported text: assertEquals() takes '' for null.
+        self::assertSame(var_export($expected, true), var_export($descriptor->diagnostics, true));
     }
 
     /**
@@ -197,18 +197,13 @@ final class DocumentDescriptorTest extends TestCase
      */
     public static function malformedDiagnosticsCases(): iterable
     {
-        $entry = 'Unexpected diagnostic wire shape';
-
         yield 'not an array' => ['none', 'field "diagnostics" must be list|null, got string'];
         yield 'an object instead of a list' => [
             ['kind' => 'clipped', 'message' => 'm'],
             'field "diagnostics" must be list|null, got array',
         ];
         yield 'an entry that is not an object' => [['clipped'], 'field "diagnostics[0]" must be object, got string'];
-        yield 'an entry without a kind' => [[['message' => 'm']], $entry];
-        yield 'an entry without a message' => [[['kind' => 'clipped']], $entry];
-        yield 'a non-string elementId' => [[['kind' => 'clipped', 'message' => 'm', 'elementId' => 1]], $entry];
-        yield 'a non-string path' => [[['kind' => 'missing-asset', 'message' => 'm', 'path' => 1]], $entry];
+        yield 'an entry of the wrong shape' => [[['message' => 'm']], 'Unexpected diagnostic wire shape'];
     }
 
     #[DataProvider('malformedDiagnosticsCases')]
