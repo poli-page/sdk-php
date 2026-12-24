@@ -431,6 +431,7 @@ function buildTypesPage(): string
         \PoliPage\IdentityOrganization::class,
         \PoliPage\IdentityServiceAccount::class,
         \PoliPage\Events\RetryEvent::class,
+        \PoliPage\ErrorCode::class,
     ];
 
     $blocks = [];

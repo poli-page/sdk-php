@@ -8,13 +8,14 @@ namespace PoliPage;
  * Every code `$errorCode` can carry that this SDK knows. The lowercase codes
  * and `DOWNLOAD_FAILED` are the SDK's own; the other uppercase ones are the
  * API's, and the SDK also raises `INTERNAL_ERROR` and
- * `PROJECT_REQUIRED_FOR_DOCUMENT` itself. {@see PoliPageException} implements
+ * `PROJECT_REQUIRED_FOR_DOCUMENT` itself. `PoliPageException` implements
  * this interface, so `PoliPageException::NETWORK_ERROR` reads the same
  * constant.
  */
 interface ErrorCode
 {
-    // Reserved (SDK-internal) codes — $status is null when these are raised.
+    // SDK codes. $status is null unless an HTTP answer caused the error, as it
+    // can for DOWNLOAD_FAILED, INTERNAL_ERROR and INVALID_RESPONSE.
     public const INVALID_OPTIONS = 'invalid_options';
     public const NETWORK_ERROR = 'network_error';
     public const TIMEOUT = 'timeout';
