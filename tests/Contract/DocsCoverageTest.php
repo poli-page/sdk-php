@@ -30,6 +30,12 @@ final class DocsCoverageTest extends TestCase
         '$input->locale', '$input->metadata', '$input->idempotencyKey', '$input->timeout',
     ];
 
+    /** The params a call may leave out, by the SDK's signatures. */
+    private const OPTIONAL = [
+        '$input->format', '$input->orientation', '$input->locale', '$input->metadata',
+        '$input->idempotencyKey', '$input->timeout', '$options',
+    ];
+
     /** Codes the SDK raises itself on any call. */
     private const ANY_CALL = ['invalid_options', 'network_error', 'timeout'];
 
@@ -91,7 +97,15 @@ final class DocsCoverageTest extends TestCase
     ): void {
         $page = self::page('methods/' . $slug . '.mdx');
 
-        self::assertSame($params, array_column(self::table($page, 'ParamsTable params'), 'name'), 'params');
+        $rows = self::table($page, 'ParamsTable params');
+        self::assertSame($params, array_column($rows, 'name'), 'params');
+        self::assertSame(
+            array_values(array_diff($params, self::OPTIONAL)),
+            array_keys(array_column($rows, 'required', 'name'), true, true),
+            'required params',
+        );
+        // The component prints a description as plain text, not as Markdown.
+        self::assertStringNotContainsString('`', implode(' ', array_filter(array_column($rows, 'description'), is_string(...))));
         self::assertStringNotContainsString('(no description)', $page);
 
         $routeCodes = [];
@@ -111,6 +125,39 @@ final class DocsCoverageTest extends TestCase
             array_column(self::table($page, 'ErrorTable errors'), 'code'),
             'error codes',
         );
+    }
+
+    /** What the SDK's own code decides does not move with a repin of the contract. */
+    public function testRenderPagesFollowTheSdkWhenTheContractSaysLess(): void
+    {
+        $contract = json_decode(self::read(ContractRepository::contractPath()), false, 512, JSON_THROW_ON_ERROR);
+        self::assertInstanceOf(\stdClass::class, $contract);
+        $contract->errors = array_values(array_filter(
+            (array) $contract->errors,
+            static fn (mixed $error): bool => $error instanceof \stdClass
+                && $error->code !== 'PROJECT_REQUIRED_FOR_DOCUMENT',
+        ));
+        $text = json_encode($contract, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        self::assertStringContainsString('"required": true', $text);
+
+        try {
+            [$status, , $errors] = self::extractText(str_replace('"required": true', '"required": false', $text));
+            self::assertSame(0, $status, $errors);
+
+            foreach (['render-pdf', 'render-pdf-stream', 'render-document', 'render-preview', 'render-to-file'] as $slug) {
+                $page = self::read(self::REFERENCE . '/methods/' . $slug . '.mdx');
+                self::assertContains(
+                    'PROJECT_REQUIRED_FOR_DOCUMENT',
+                    array_column(self::table($page, 'ErrorTable errors'), 'code'),
+                    $slug,
+                );
+            }
+            $rows = self::table(self::read(self::REFERENCE . '/methods/render-pdf.mdx'), 'ParamsTable params');
+            self::assertTrue(array_column($rows, 'required', 'name')['$input->project'] ?? null);
+        } finally {
+            // The pages on disk are this contract's: the next test builds them again.
+            self::$extracted = null;
+        }
     }
 
     public function testThereIsOnePagePerMethod(): void
@@ -192,13 +239,7 @@ final class DocsCoverageTest extends TestCase
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
         );
         self::assertStringContainsString($search, $text);
-        $directory = TemporaryDirectory::create('poli-page-docs-');
-        try {
-            file_put_contents($directory . '/contract.json', str_replace($search, $replacement, $text));
-            [$status, , $errors] = self::extract($directory . '/contract.json');
-        } finally {
-            TemporaryDirectory::remove($directory);
-        }
+        [$status, , $errors] = self::extractText(str_replace($search, $replacement, $text));
 
         self::assertSame(1, $status, $errors);
         self::assertStringContainsString($report, $errors);
@@ -248,6 +289,23 @@ final class DocsCoverageTest extends TestCase
             self::ROOT,
             ['POLI_CONTRACT' => $contractPath],
         );
+    }
+
+    /**
+     * The extractor run on this text as `contract.json`.
+     *
+     * @return array{int, string, string}
+     */
+    private static function extractText(string $contract): array
+    {
+        $directory = TemporaryDirectory::create('poli-page-docs-');
+        try {
+            file_put_contents($directory . '/contract.json', $contract);
+
+            return self::extract($directory . '/contract.json');
+        } finally {
+            TemporaryDirectory::remove($directory);
+        }
     }
 
     /**

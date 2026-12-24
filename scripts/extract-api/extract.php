@@ -43,10 +43,13 @@ const ANY_CALL = ['invalid_options', 'network_error', 'timeout'];
 
 /** What a method raises itself beyond ANY_CALL and `invalid_response`. */
 const OWN_CODES = [
-    'render.pdf' => ['DOWNLOAD_FAILED'],
-    'render.pdfStream' => ['DOWNLOAD_FAILED'],
+    // `Render` refuses an empty project before any request.
+    'render.pdf' => ['PROJECT_REQUIRED_FOR_DOCUMENT', 'DOWNLOAD_FAILED'],
+    'render.pdfStream' => ['PROJECT_REQUIRED_FOR_DOCUMENT', 'DOWNLOAD_FAILED'],
+    'render.document' => ['PROJECT_REQUIRED_FOR_DOCUMENT'],
+    'render.preview' => ['PROJECT_REQUIRED_FOR_DOCUMENT'],
     'documents.verifyFile' => ['io_error'],
-    'renderToFile' => ['DOWNLOAD_FAILED', 'io_error'],
+    'renderToFile' => ['PROJECT_REQUIRED_FOR_DOCUMENT', 'DOWNLOAD_FAILED', 'io_error'],
 ];
 
 /**
@@ -185,7 +188,8 @@ function methodTargets(ContractFile $contract, array $surface): array
 
 /**
  * The params table of a contract method: a row per contract param, under the
- * name the SDK takes it by, and the SDK's local params.
+ * name the SDK takes it by, and the SDK's local params. `required` is the PHP
+ * signature's, not the contract's.
  *
  * @param array<string, bool>                                                  $params  contract param to required
  * @param array{params: array<string, string>, localParams: list<string>} $surface
@@ -207,7 +211,7 @@ function contractParams(string $method, ReflectionFunctionAbstract $refl, array 
                     fail("{$method}: RenderInput::\${$name} is not a param of the contract");
                 }
                 $taken[] = $name;
-                $rows[] = [...$field, 'name' => '$input->' . $name, 'required' => $params[$name] ?? false];
+                $rows[] = [...$field, 'name' => '$input->' . $name];
             }
             continue;
         }
@@ -218,7 +222,7 @@ function contractParams(string $method, ReflectionFunctionAbstract $refl, array 
             fail("{$method}: {$row['name']} is not a param of the contract");
         }
         $taken[] = $name;
-        $rows[] = [...$row, 'required' => $params[$name]];
+        $rows[] = $row;
     }
 
     $missing = array_diff(array_keys($params), $taken);
@@ -684,7 +688,8 @@ function collectParams(ReflectionFunctionAbstract $refl): array
             'name' => '$' . $param->getName(),
             'type' => renderType($param->getType()),
             'required' => !$param->isOptional() && !$param->allowsNull(),
-            'description' => $paramDocs[$param->getName()] ?? '(no description)',
+            // `ParamsTable` prints plain text: Markdown's backticks would show.
+            'description' => str_replace('`', '', $paramDocs[$param->getName()] ?? '(no description)'),
         ];
     }
 
