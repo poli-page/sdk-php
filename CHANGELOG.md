@@ -34,8 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and re-pins it first (`scripts/check-contract-version.sh` refuses a commit without
   one). Since the SDK's last release the contract adds `deleteAfter` and `storage` to
   the document descriptor and adds the routes `POST /v1/preview` and `GET /v1/me`;
-  the contract now lists only the routes the SDKs call. The SDK adds `render->preview()` and
-  `auth->whoami()`.
+  since format 3 it lists only the routes the SDKs call. The SDK adds
+  `render->preview()` and `auth->whoami()`. The contract now also has the error cases
+  of `render->pdf()` and `render->pdfStream()`.
 - The contract tests fail without `POLI_CONTRACT` instead of skipping, and every
   contract case the SDK runs has to pass: `tests/contract-skip.json` is gone.
 - The contract tests also run the contract's census on `surface.map` and `src/`:
