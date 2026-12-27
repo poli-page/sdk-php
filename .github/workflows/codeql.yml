@@ -8,9 +8,9 @@ name: CodeQL
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'release/**']
   schedule:
     # Weekly re-scan with the latest CodeQL queries — catches new rules
     # against unchanged workflows. Off-peak Tuesday 09:17 UTC.

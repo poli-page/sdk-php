@@ -3,7 +3,7 @@ name: CI
 on:
   push:
   pull_request:
-    branches: [main]
+    branches: [main, 'release/**']
 
 # Default to read-only token; the called workflow re-declares what it needs.
 permissions:

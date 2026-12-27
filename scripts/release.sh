@@ -79,18 +79,19 @@ fi
 ok "working tree clean"
 
 current_branch="$(git rev-parse --abbrev-ref HEAD)"
-if [ "$current_branch" != "main" ]; then
-    fail "not on main (current branch: $current_branch)"
-fi
-ok "on main"
+case "$current_branch" in
+    main | release/*) ;;
+    *) fail "not on main or a release/X.Y branch (current branch: $current_branch)" ;;
+esac
+ok "on $current_branch"
 
-git fetch --quiet origin main
+git fetch --quiet origin "$current_branch"
 local_sha="$(git rev-parse HEAD)"
-remote_sha="$(git rev-parse origin/main)"
+remote_sha="$(git rev-parse "origin/$current_branch")"
 if [ "$local_sha" != "$remote_sha" ]; then
-    fail "local main is not in sync with origin/main"
+    fail "local $current_branch is not in sync with origin/$current_branch"
 fi
-ok "main is in sync with origin"
+ok "$current_branch is in sync with origin"
 
 # Resolve the version to tag.
 constant_version="$(php -r "require '${VERSION_FILE}'; echo PoliPage\\Internal\\Version::VERSION;")"

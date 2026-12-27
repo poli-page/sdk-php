@@ -8,7 +8,7 @@ on:
   # Re-run on every push to main so a freshly-merged change can't break
   # the integration contract silently.
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   # And let maintainers kick it off manually for ad-hoc validation.
   workflow_dispatch:
 
