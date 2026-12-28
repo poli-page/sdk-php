@@ -74,6 +74,8 @@ interface ErrorCode
     public const TEMPLATE_UNSAFE = 'TEMPLATE_UNSAFE';
     /** 500. The template has no HTML to render. Retried like any 5xx. */
     public const TEMPLATE_HTML_MISSING = 'TEMPLATE_HTML_MISSING';
+    /** 422. The document uses something the renderer does not support; the message (`detail`) names it. Not retried. */
+    public const UNSUPPORTED_FEATURE = 'UNSUPPORTED_FEATURE';
     public const RENDER_BODY_TOO_LARGE = 'RENDER_BODY_TOO_LARGE';
     public const DOCUMENT_TOO_LARGE = 'DOCUMENT_TOO_LARGE';
     public const QUOTA_EXCEEDED = 'QUOTA_EXCEEDED';

@@ -58,6 +58,7 @@ Returned by the Poli Page API. Uppercase, snake-case. The SDK forwards the code 
   { code: 'TEMPLATE_ERROR', when: 'The engine rejected the template or its data (400).', recovery: 'Fix the template or the data.' },
   { code: 'TEMPLATE_UNSAFE', when: 'The template, a partial or an SVG asset holds an injection attempt (400); the message (`detail`) names it.', recovery: 'Not retried. Remove the unsafe content and publish the project again.' },
   { code: 'TEMPLATE_HTML_MISSING', when: 'The template has no HTML to render (500).', recovery: 'Automatically retried like any 5xx; publish the project again if it persists.' },
+  { code: 'UNSUPPORTED_FEATURE', when: 'The document uses something the renderer does not support (422); the message (`detail`) names it.', recovery: 'Not retried. Change what the message names in the template or the data.' },
   { code: 'ORGANIZATION_PAYMENT_GRACE', when: 'The organization\'s billing is past due; writes are refused.', recovery: 'Update the payment method in the dashboard.' },
   { code: 'PUBLISH_IN_PROGRESS', when: 'The project is being published into this environment.', recovery: 'Automatically retried, honouring `Retry-After`.' },
   { code: 'PROOF_SIGNING_UNAVAILABLE', when: '`documents->proof()` could not sign the proof right now (503).', recovery: 'Automatically retried like any 5xx; call again later if it persists.' },

@@ -5,7 +5,7 @@ The package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 before 1.0.0 a breaking change ships in a minor bump (0.9.x → 0.10.0), from
 1.0.0 on only in a major bump, and it always comes with an entry here.
 
-## From 0.19.0 to 0.29.0
+## From 0.19.0 to 0.31.0
 
 ### `ABORTED` and `UNKNOWN_ERROR` are gone
 
@@ -18,7 +18,7 @@ raised `aborted`: delete that branch. An error body that names no code still has
 // 0.19.0
 if ($e->errorCode === PoliPageException::UNKNOWN_ERROR) {
 
-// 0.29.0
+// 0.31.0
 if ($e->errorCode === 'unknown_error') {
 ```
 
