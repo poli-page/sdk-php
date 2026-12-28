@@ -46,7 +46,7 @@ Returned by the Poli Page API. Uppercase, snake-case. The SDK forwards the code 
   { code: 'ENVIRONMENT_NOT_FOUND', when: 'The environment to render in was not found (404).', recovery: 'Not retried: check in the dashboard that the key\'s environment still exists.' },
   { code: 'TEMPLATE_NOT_FOUND', when: 'The template is absent from the project\'s copy in the key\'s environment.', recovery: 'Check the `template` slug; publish the project again if the template is new.' },
   { code: 'DOCUMENT_NOT_FOUND', when: 'No stored document matches the supplied id.', recovery: 'Check the `documentId`.' },
-  { code: 'DOCUMENT_GONE', when: 'The document was deleted, or is a `sandbox` document older than 30 days.', recovery: 'Render it again.' },
+  { code: 'DOCUMENT_GONE', when: 'The document was deleted, or is a `sandbox` document that has expired.', recovery: 'Render it again.' },
   { code: 'PROOF_NOT_AVAILABLE', when: '`documents->proof()` on a document with no recorded hash (404).', recovery: 'Not retried: this document has no proof to give.' },
   { code: 'VALIDATION_ERROR', when: 'The request body failed validation.', recovery: 'Read the error message; fix the input.' },
   { code: 'MISSING_DATA', when: 'The request body lacks a required `data` field.', recovery: 'Pass `data: []` (or with values) on every render call.' },

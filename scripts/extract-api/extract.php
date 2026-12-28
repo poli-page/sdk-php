@@ -492,7 +492,7 @@ function apiErrorGroups(): array
             ['code' => 'ENVIRONMENT_NOT_FOUND',      'when' => 'The environment to render in was not found (404). Not retryable.'],
             ['code' => 'TEMPLATE_NOT_FOUND',         'when' => 'The template is absent from the project\'s copy in the key\'s environment.'],
             ['code' => 'DOCUMENT_NOT_FOUND',         'when' => 'No stored document matches the supplied id.'],
-            ['code' => 'DOCUMENT_GONE',              'when' => 'The document was deleted, or is a `sandbox` document older than 30 days.'],
+            ['code' => 'DOCUMENT_GONE',              'when' => 'The document was deleted, or is a `sandbox` document that has expired.'],
         ],
         'Validation' => [
             ['code' => 'VALIDATION_ERROR',              'when' => 'The request body failed validation, e.g. an unknown field or an out-of-range option.'],

@@ -18,7 +18,7 @@ final class ContractRepository
 
     private const URL = 'https://raw.githubusercontent.com/poli-page/api-contract/%s/%s';
 
-    private const DOWNLOAD_ATTEMPTS = 4;
+    private const DOWNLOAD_ATTEMPTS = 12;
 
     private static ?string $contract = null;
 
