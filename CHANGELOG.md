@@ -65,6 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which are not codes of the API contract. The SDK never raised `aborted`. An
   error body that names no code still has `errorCode` `unknown_error`.
 
+### Fixed
+
+- The docs and comments say that `sandbox` documents expire at most 7 days after
+  creation, not 30 days.
+
 ## [0.19.0] - 2026-12-05
 
 ### Added

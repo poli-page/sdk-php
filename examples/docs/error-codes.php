@@ -20,7 +20,7 @@ try {
         return show404();
     }
     if ($e->errorCode === PoliPageException::DOCUMENT_GONE) {
-        return show410();    // deleted, or a sandbox document past its 30 days
+        return show410();    // deleted, or an expired sandbox document
     }
     throw $e;
 }

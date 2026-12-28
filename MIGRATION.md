@@ -265,7 +265,7 @@ verbatim (`sandbox`, `live`, `staging`, …).
 | -------------- | ------ |
 | `VERSION_NOT_FOUND`, `INVALID_VERSION_FORMAT`, `VERSION_REQUIRED`, `INVALID_VERSION_FOR_KEY_ENV` | removed: there is no version |
 | `MISSING_PROJECT_OR_TEMPLATE` | removed |
-| `GONE` | `DOCUMENT_GONE` (410: deleted, or a `sandbox` document older than 30 days) |
+| `GONE` | `DOCUMENT_GONE` (410: deleted, or an expired `sandbox` document) |
 | `PAYMENT_REQUIRED` | `ORGANIZATION_PAYMENT_GRACE` (403) |
 | `NOT_FOUND` on a render | `PROJECT_NOT_FOUND`, `PROJECT_NOT_IN_ENVIRONMENT` or `TEMPLATE_NOT_FOUND` |
 
