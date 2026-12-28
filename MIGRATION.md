@@ -18,7 +18,7 @@ raised `aborted`: delete that branch. An error body that names no code still has
 // 0.19.0
 if ($e->errorCode === PoliPageException::UNKNOWN_ERROR) {
 
-// 0.29.0
+// 0.31.0
 if ($e->errorCode === 'unknown_error') {
 ```
 
