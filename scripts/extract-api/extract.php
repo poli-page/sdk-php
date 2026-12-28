@@ -501,6 +501,7 @@ function apiErrorGroups(): array
             ['code' => 'PROJECT_REQUIRED_FOR_DOCUMENT', 'when' => 'A render was called with an empty `project`.'],
             ['code' => 'TEMPLATE_ERROR',                'when' => 'The engine rejected the template or its data.'],
             ['code' => 'TEMPLATE_UNSAFE',               'when' => 'The template, a partial or an SVG asset holds an injection attempt; the message (`detail`) names it. Not retryable.'],
+            ['code' => 'UNSUPPORTED_FEATURE',           'when' => 'The document uses something the renderer does not support (422); the message (`detail`) names it. Not retryable.'],
             ['code' => 'EMPTY_DOCUMENT',                'when' => 'The render produced zero pages.'],
             ['code' => 'ENVIRONMENT_MISMATCH',          'when' => 'The request named another environment than the key\'s. The SDK never sends one.'],
             ['code' => 'RENDER_BODY_TOO_LARGE',         'when' => 'The request body is over the API\'s size limit.'],

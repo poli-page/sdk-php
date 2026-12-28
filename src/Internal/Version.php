@@ -14,5 +14,5 @@ namespace PoliPage\Internal;
  */
 final class Version
 {
-    public const VERSION = '0.29.0';
+    public const VERSION = '0.31.0';
 }

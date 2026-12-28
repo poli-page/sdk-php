@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Known API code constants `ACCOUNT_DELETION_SCHEDULED`,
   `ORGANIZATION_DELETION_SCHEDULED`, `ENVIRONMENT_NOT_FOUND`, `STORAGE_ERROR`
   and `TEMPLATE_HTML_MISSING`.
+- Known API code `UNSUPPORTED_FEATURE` (422: the document uses something the
+  renderer does not support, named in the message; not retried), as a
+  `PoliPageException` constant.
 - `DocumentDescriptor::$deleteAfter` (ISO 8601 instant the document is deleted from,
   or `null` when it is kept) and `DocumentDescriptor::$storage` (`ephemeral` or
   `permanent`, any other value returned as is), on `render->document()` and
@@ -33,18 +36,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- On `main`, `Version::VERSION` is the next release's (`0.29.0`), so a commit of
+- On `main`, `Version::VERSION` is the next release's (`0.31.0`), so a commit of
   `main` installs, and identifies itself, as that version. The README shows how
   to install one.
 - `scripts/check-contract-version.sh` also refuses a release that removes a
   public symbol of the last release without a major bump (a minor one before
   1.0.0). Without an argument it checks `Version::VERSION`.
-- CI pins the API contract v0.29.0 (v0.19.0 before), in its format 4. Since the
+- CI pins the API contract v0.31.0 (v0.19.0 before), in its format 4. Since the
   SDK's last release the contract adds `deleteAfter` and `storage` to the document
   descriptor and adds the routes `POST /v1/preview` and `GET /v1/me`; since format 3
   it lists only the routes the SDKs call. The SDK adds
   `render->preview()` and `auth->whoami()`. The contract now also has the error cases
-  of `render->pdf()` and `render->pdfStream()`.
+  of `render->pdf()` and `render->pdfStream()`, and the code `UNSUPPORTED_FEATURE` on
+  the render, preview and thumbnail routes.
 - The contract tests fail without `POLI_CONTRACT` instead of skipping, and every
   contract case the SDK runs has to pass: `tests/contract-skip.json` is gone.
 - The contract tests also run the contract's census on `surface.map` and `src/`:
