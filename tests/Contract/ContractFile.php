@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace PoliPage\Tests\Contract;
 
 /**
- * `contract.json` (format 4, README of poli-page/api-contract), read once per
+ * `contract.json` (format 6, README of poli-page/api-contract), read once per
  * process.
  */
 final class ContractFile
 {
-    public const KNOWN_FORMAT_VERSION = 4;
+    public const KNOWN_FORMAT_VERSION = 6;
 
     /** This SDK's name in `policy.cancellationSdks`. */
     public const SDK_NAME = 'php';

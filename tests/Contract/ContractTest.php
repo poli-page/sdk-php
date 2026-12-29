@@ -243,6 +243,60 @@ final class ContractTest extends TestCase
         self::assertSame($contract->policy['retryAfterClampMs'] ?? null, (int) (Constants::RETRY_AFTER_CAP_SECONDS * 1000));
     }
 
+    public function testClientDefaultsMatchThePolicy(): void
+    {
+        self::assertSame($this->contract()->policy['defaults'] ?? null, [
+            'baseUrl' => Constants::DEFAULT_BASE_URL,
+            'maxRetries' => Constants::DEFAULT_MAX_RETRIES,
+            'retryDelayMs' => (int) (Constants::DEFAULT_RETRY_DELAY_SECONDS * 1000),
+            'timeoutMs' => (int) (Constants::DEFAULT_TIMEOUT_SECONDS * 1000),
+        ]);
+    }
+
+    public function testACaseWithoutOptionsGivesTheClientNone(): void
+    {
+        $case = self::syntheticCase([], options: null);
+
+        self::assertSame([null, null, null], [$case->maxRetries, $case->retryDelayMs, $case->timeoutMs]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, array<string, string>, array<string, string>}>
+     *         the headers sent, the expected ones and what the comparison sees
+     */
+    public static function headerExpectations(): iterable
+    {
+        $agent = '^poli-page-sdk-(node|php)/[0-9.]+$';
+        yield 'a matching value, the name in any case' => [
+            ['accept' => 'application/json', 'x-other' => 'ignored'],
+            ['Accept' => '^application/json$'],
+            ['Accept' => '^application/json$'],
+        ];
+        yield 'a value that does not match' => [
+            ['accept' => 'text/html'], ['Accept' => '^application/json$'], ['Accept' => 'text/html'],
+        ];
+        yield 'a header not sent' => [[], ['Accept' => '^application/json$'], ['Accept' => 'absent']];
+        yield 'this SDK\'s User-Agent' => [
+            ['user-agent' => 'poli-page-sdk-php/1.2.3'], ['User-Agent' => $agent], ['User-Agent' => $agent],
+        ];
+        yield 'another SDK\'s User-Agent' => [
+            ['user-agent' => 'poli-page-sdk-node/1.2.3'],
+            ['User-Agent' => $agent],
+            ['User-Agent' => 'poli-page-sdk-node/1.2.3'],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $sent
+     * @param array<string, string> $expected
+     * @param array<string, string> $seen
+     */
+    #[DataProvider('headerExpectations')]
+    public function testExpectedHeadersAreRegularExpressions(array $sent, array $expected, array $seen): void
+    {
+        self::assertSame($seen, (array) self::describeHeaders($sent, (object) $expected));
+    }
+
     #[DataProvider('sdkCaseIds')]
     public function testCaseWithGuzzle(string $id): void
     {
@@ -345,18 +399,24 @@ final class ContractTest extends TestCase
      * A `kind: "sdk"` case with this `expect`, for the checks that need no
      * contract file.
      *
-     * @param array<string, mixed> $expect
+     * @param array<string, mixed>    $expect
+     * @param array<string, int>|null $options
      */
-    private static function syntheticCase(array $expect, ?int $stopAfterRetryEvents = null): ContractCase
-    {
+    private static function syntheticCase(
+        array $expect,
+        ?int $stopAfterRetryEvents = null,
+        ?array $options = ['maxRetries' => 1, 'retryDelayMs' => 10, 'timeoutMs' => 1000],
+    ): ContractCase {
         $case = [
             'id' => 'synthetic.case',
             'kind' => 'sdk',
             'call' => ['method' => 'documents.get', 'args' => ['doc_1']],
-            'options' => ['maxRetries' => 1, 'retryDelayMs' => 10, 'timeoutMs' => 1000],
             'responses' => [],
             'expect' => $expect,
         ];
+        if ($options !== null) {
+            $case['options'] = $options;
+        }
         if ($stopAfterRetryEvents !== null) {
             $case['stopAfterRetryEvents'] = $stopAfterRetryEvents;
         }
@@ -434,6 +494,13 @@ final class ContractTest extends TestCase
                     $item['json'] = 'body is not JSON: ' . $request->body;
                 }
             }
+            if (array_key_exists('headers', $want)) {
+                $expectedHeaders = $want['headers'];
+                if (!$expectedHeaders instanceof \stdClass) {
+                    throw new ContractException('contract.json: the headers of an expected request are not an object');
+                }
+                $item['headers'] = self::describeHeaders($request->headers, $expectedHeaders);
+            }
             if (array_key_exists('minGapMsBefore', $want)) {
                 // N-DURATION-MS: the measured gap is compared in integer
                 // milliseconds, so a timer waking a fraction of a millisecond
@@ -446,6 +513,31 @@ final class ContractTest extends TestCase
         }
 
         return $out;
+    }
+
+    /**
+     * The expected headers: each keeps its regular expression when a header
+     * of that name, in any case, matches it, else shows the value sent, or
+     * `absent`. The expression of `User-Agent` accepts any SDK's name, so
+     * that one must also be this SDK's.
+     *
+     * @param array<string, string> $sent lowercased names
+     */
+    private static function describeHeaders(array $sent, \stdClass $expected): \stdClass
+    {
+        $seen = new \stdClass();
+        foreach (Json::fields($expected) as $name => $pattern) {
+            if (!is_string($pattern)) {
+                throw new ContractException('contract.json: an expected header is not a regular expression');
+            }
+            $value = $sent[strtolower($name)] ?? null;
+            $matches = $value !== null
+                && preg_match('~' . str_replace('~', '\~', $pattern) . '~', $value) === 1
+                && (strtolower($name) !== 'user-agent' || str_starts_with($value, Constants::USER_AGENT_PREFIX));
+            $seen->{$name} = $matches ? $pattern : $value ?? 'absent';
+        }
+
+        return $seen;
     }
 
     /**

@@ -27,11 +27,12 @@ final readonly class ContractCase
 
     public ?string $apiKey;
 
-    public int $maxRetries;
+    /** The client options, each null when the case has no `options`: its client is then given none. */
+    public ?int $maxRetries;
 
-    public int $retryDelayMs;
+    public ?int $retryDelayMs;
 
-    public int $timeoutMs;
+    public ?int $timeoutMs;
 
     public ?int $stopAfterRetryEvents;
 
@@ -71,10 +72,10 @@ final readonly class ContractCase
         }
         $this->apiKey = $apiKey;
 
-        $options = $this->field($case, 'options');
-        $this->maxRetries = self::int($options, 'maxRetries', $id);
-        $this->retryDelayMs = self::int($options, 'retryDelayMs', $id);
-        $this->timeoutMs = self::int($options, 'timeoutMs', $id);
+        $options = array_key_exists('options', $case) ? $this->field($case, 'options') : null;
+        $this->maxRetries = $options === null ? null : self::int($options, 'maxRetries', $id);
+        $this->retryDelayMs = $options === null ? null : self::int($options, 'retryDelayMs', $id);
+        $this->timeoutMs = $options === null ? null : self::int($options, 'timeoutMs', $id);
         $this->stopAfterRetryEvents = self::optionalInt($case, 'stopAfterRetryEvents', $id);
         $this->minCallMs = self::optionalInt($this->field($case, 'expect'), 'minCallMs', $id);
     }

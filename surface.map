@@ -1,12 +1,25 @@
 {
 	"sdk": "php",
 	"files": [
+		"src/PoliPage.php",
+		"src/Internal/Transport.php",
 		"src/Render.php",
 		"src/Documents.php",
 		"src/Auth.php",
 		"src/RenderInput.php",
 		"src/ThumbnailOptions.php"
 	],
+	"client": ["PoliPage"],
+	"clientMembers": {
+		"client": "static factory, the client built with every default",
+		"post": "of the @internal Transport interface the namespaces call",
+		"postText": "of the @internal Transport interface the namespaces call",
+		"get": "of the @internal Transport interface the namespaces call",
+		"getText": "of the @internal Transport interface the namespaces call",
+		"delete": "of the @internal Transport interface the namespaces call",
+		"fetchBytes": "of the @internal Transport interface the namespaces call",
+		"streamBytes": "of the @internal Transport interface the namespaces call"
+	},
 	"types": {
 		"render": ["Render"],
 		"documents": ["Documents"],
