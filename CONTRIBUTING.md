@@ -96,7 +96,8 @@ is left to you so you stay in the loop.
    commit", when the next release gets another number.
 2. Move `[Unreleased]` → `[X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md`.
 3. If a MAJOR bump, add a section to `MIGRATION.md`.
-4. Commit `chore(release): X.Y.Z` on a clean main branch and push.
+4. Open a pull request titled `chore(release): X.Y.Z`, merge it once CI is
+   green, then pull `main`.
 5. Run the release script (dry-run first if you want):
    ```bash
    ./scripts/release.sh --dry-run    # everything except the tag
@@ -105,7 +106,7 @@ is left to you so you stay in the loop.
 6. Push the tag when ready: `git push origin vX.Y.Z`.
 7. Approve the `packagist-release` deployment when the workflow pauses; the
    workflow then notifies Packagist, which indexes the version within seconds.
-8. On `main`, set `VERSION` to the next patch (`X.Y.Z+1`), and the alias in the
+8. In a pull request, set `VERSION` to the next patch (`X.Y.Z+1`), and the alias in the
    README's "Install from a commit" with it, so a later commit does not install
    as the release you just made.
 
