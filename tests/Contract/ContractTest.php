@@ -245,12 +245,12 @@ final class ContractTest extends TestCase
 
     public function testClientDefaultsMatchThePolicy(): void
     {
-        self::assertSame($this->contract()->policy['defaults'] ?? null, [
+        self::assertSame(self::canonical($this->contract()->policy['defaults'] ?? null), self::canonical([
             'baseUrl' => Constants::DEFAULT_BASE_URL,
             'maxRetries' => Constants::DEFAULT_MAX_RETRIES,
             'retryDelayMs' => (int) (Constants::DEFAULT_RETRY_DELAY_SECONDS * 1000),
             'timeoutMs' => (int) (Constants::DEFAULT_TIMEOUT_SECONDS * 1000),
-        ]);
+        ]));
     }
 
     public function testACaseWithoutOptionsGivesTheClientNone(): void
