@@ -36,13 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- On `main`, `Version::VERSION` is the next release's (`0.31.0`), so a commit of
+- On `main`, `Version::VERSION` is the next release's (`0.32.0`), so a commit of
   `main` installs, and identifies itself, as that version. The README shows how
   to install one.
 - `scripts/check-contract-version.sh` also refuses a release that removes a
   public symbol of the last release without a major bump (a minor one before
   1.0.0). Without an argument it checks `Version::VERSION`.
-- CI pins the API contract v0.31.0 (v0.19.0 before), in its format 4. Since the
+- CI pins the API contract v0.32.0-dev.7 (v0.19.0 before), in its format 6. Since the
   SDK's last release the contract adds `deleteAfter` and `storage` to the document
   descriptor and adds the routes `POST /v1/preview` and `GET /v1/me`; since format 3
   it lists only the routes the SDKs call. The SDK adds

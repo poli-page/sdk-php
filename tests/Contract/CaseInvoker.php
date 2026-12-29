@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PoliPage\Tests\Contract;
 
 use GuzzleHttp\Client as GuzzleClient;
+use PoliPage\Diagnostic;
 use PoliPage\DocumentDescriptor;
 use PoliPage\DocumentPreviewResult;
 use PoliPage\DocumentProofResult;
@@ -91,8 +92,8 @@ final class CaseInvoker
                 apiKey: $this->apiKey(),
                 baseUrl: $this->origin,
                 maxRetries: $this->case->maxRetries,
-                retryDelay: $this->case->retryDelayMs / 1000,
-                timeout: $this->case->timeoutMs / 1000,
+                retryDelay: self::seconds($this->case->retryDelayMs),
+                timeout: self::seconds($this->case->timeoutMs),
                 httpClient: $this->httpClient($httpClient),
                 onRequest: $this->onRequest(...),
                 onRetry: $this->onRetry(...),
@@ -112,6 +113,11 @@ final class CaseInvoker
         }
 
         return ['ok' => true, 'value' => $value];
+    }
+
+    private static function seconds(?int $milliseconds): ?float
+    {
+        return $milliseconds === null ? null : $milliseconds / 1000;
     }
 
     private function httpClient(string $name): ClientInterface
@@ -314,7 +320,8 @@ final class CaseInvoker
     /**
      * N-DESCRIPTOR: the §7.1 fields only, under their wire names. An absent
      * `storage`, which the SDK reads as '', is left out, and a null
-     * `deleteAfter` with it.
+     * `deleteAfter` with it. So are a null `diagnostics`, and a null
+     * `elementId` or `path` of an entry.
      *
      * @return array<string, mixed>
      */
@@ -347,6 +354,15 @@ final class CaseInvoker
             if ($d->deleteAfter === null) {
                 unset($fields['deleteAfter']);
             }
+        }
+
+        if ($d->diagnostics !== null) {
+            $fields['diagnostics'] = array_map(static fn (Diagnostic $diagnostic): array => array_filter([
+                'kind' => $diagnostic->kind,
+                'message' => $diagnostic->message,
+                'elementId' => $diagnostic->elementId,
+                'path' => $diagnostic->path,
+            ], static fn (?string $value): bool => $value !== null), $d->diagnostics);
         }
 
         return $fields;
