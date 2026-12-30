@@ -18,11 +18,11 @@ namespace PoliPage;
 final readonly class ThumbnailOptions
 {
     /**
-     * @param int|null                 $width  Deprecated: use `$shortSide`. The API refuses both together.
      * @param 'jpeg'|'webp'|'png'|null $format
      * @param list<int>|null           $pages  1-based page numbers
      */
     public function __construct(
+        /** @deprecated Use `$shortSide`. The API refuses both together. */
         public ?int $width = null,
         public ?string $format = null,
         public ?int $quality = null,
