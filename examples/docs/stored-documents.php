@@ -23,7 +23,7 @@ $pdf = $fresh->downloadPdf();
 // 4. Generate thumbnails (Starter+ tier)
 $thumbs = $client->documents->thumbnails(
     $doc->documentId,
-    new ThumbnailOptions(width: 320, format: 'png'),
+    new ThumbnailOptions(shortSide: 320, format: 'png'),
 );
 
 // 5. When done, soft-delete

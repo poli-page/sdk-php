@@ -8,7 +8,8 @@ namespace PoliPage;
  * Options for `$client->documents->thumbnails($id, $options)`. Spec §6.3.
  *
  * Every option is optional; an unset option is not sent and the API
- * applies its default. `width` (50-2000, API default 400); `format`
+ * applies its default. `shortSide` (50-2000, API default 400) is the short
+ * side of each page in pixels, whatever its orientation; `format`
  * `"jpeg"` (API default), `"webp"` or `"png"`; `quality` (1-100) is only
  * meaningful with JPEG; `pages` restricts output to the listed 1-based
  * page numbers — omit to receive every page. The API validates the
@@ -17,6 +18,7 @@ namespace PoliPage;
 final readonly class ThumbnailOptions
 {
     /**
+     * @param int|null                 $width  Deprecated: use `$shortSide`. The API refuses both together.
      * @param 'jpeg'|'webp'|'png'|null $format
      * @param list<int>|null           $pages  1-based page numbers
      */
@@ -25,6 +27,7 @@ final readonly class ThumbnailOptions
         public ?string $format = null,
         public ?int $quality = null,
         public ?array $pages = null,
+        public ?int $shortSide = null,
     ) {
     }
 
@@ -37,6 +40,9 @@ final readonly class ThumbnailOptions
     public function toWire(): array
     {
         $wire = [];
+        if ($this->shortSide !== null) {
+            $wire['shortSide'] = $this->shortSide;
+        }
         if ($this->width !== null) {
             $wire['width'] = $this->width;
         }
