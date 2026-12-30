@@ -213,7 +213,7 @@ final class CaseInvoker
         if ($options === null) {
             return null;
         }
-        $unknown = array_diff(array_keys($options), ['width', 'format', 'quality', 'pages']);
+        $unknown = array_diff(array_keys($options), ['shortSide', 'width', 'format', 'quality', 'pages']);
         if ($unknown !== []) {
             throw new ContractException('Thumbnail options this test does not map: ' . implode(', ', $unknown));
         }
@@ -232,6 +232,7 @@ final class CaseInvoker
             format: $format,
             quality: self::optionalInt($options, 'quality'),
             pages: $pages,
+            shortSide: self::optionalInt($options, 'shortSide'),
         );
     }
 

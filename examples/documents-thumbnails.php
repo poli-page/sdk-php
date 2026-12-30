@@ -12,7 +12,7 @@ $client = PoliPage::client($_ENV['POLI_PAGE_API_KEY']);
 $documentId = $argv[1] ?? throw new RuntimeException('usage: documents-thumbnails.php <documentId>');
 
 $thumbnails = $client->documents->thumbnails($documentId, new ThumbnailOptions(
-    width: 320,
+    shortSide: 320,
     format: 'png',
 ));
 

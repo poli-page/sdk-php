@@ -38,7 +38,7 @@ final class ThumbnailsTest extends TestCase
         $documents = new Documents($transport);
 
         $thumbs = $documents->thumbnails('doc_abc', new ThumbnailOptions(
-            width: 840,
+            shortSide: 840,
             format: 'png',
         ));
 
@@ -52,7 +52,7 @@ final class ThumbnailsTest extends TestCase
         $call = $transport->postCalls[0];
         self::assertSame('/v1/documents/doc_abc/thumbnails', $call['path']);
         self::assertSame(
-            ['thumbnails' => ['width' => 840, 'format' => 'png']],
+            ['thumbnails' => ['shortSide' => 840, 'format' => 'png']],
             $call['body'],
         );
     }
@@ -63,10 +63,10 @@ final class ThumbnailsTest extends TestCase
         $transport->postResponse = ['thumbnails' => []];
         $documents = new Documents($transport);
 
-        $documents->thumbnails('doc_abc', new ThumbnailOptions(width: 840));
+        $documents->thumbnails('doc_abc', new ThumbnailOptions(shortSide: 840));
 
         self::assertSame(
-            ['thumbnails' => ['width' => 840]],
+            ['thumbnails' => ['shortSide' => 840]],
             $transport->postCalls[0]['body'],
         );
     }
@@ -110,10 +110,10 @@ final class ThumbnailsTest extends TestCase
         $transport->postResponse = ['thumbnails' => []];
         $documents = new Documents($transport);
 
-        $documents->thumbnails('doc_abc', new ThumbnailOptions(width: 10_000, quality: 0));
+        $documents->thumbnails('doc_abc', new ThumbnailOptions(shortSide: 10_000, quality: 0));
 
         self::assertSame(
-            ['thumbnails' => ['width' => 10_000, 'quality' => 0]],
+            ['thumbnails' => ['shortSide' => 10_000, 'quality' => 0]],
             $transport->postCalls[0]['body'],
         );
     }
@@ -125,7 +125,7 @@ final class ThumbnailsTest extends TestCase
         $documents = new Documents($transport);
 
         $documents->thumbnails('doc_abc', new ThumbnailOptions(
-            width: 200,
+            shortSide: 200,
             format: 'jpeg',
             quality: 75,
             pages: [1, 3, 5],
@@ -134,7 +134,7 @@ final class ThumbnailsTest extends TestCase
         self::assertSame(
             [
                 'thumbnails' => [
-                    'width' => 200,
+                    'shortSide' => 200,
                     'format' => 'jpeg',
                     'quality' => 75,
                     'pages' => [1, 3, 5],
@@ -150,7 +150,7 @@ final class ThumbnailsTest extends TestCase
         $transport->postResponse = ['thumbnails' => []];
         $documents = new Documents($transport);
 
-        $documents->thumbnails('doc/with slash', new ThumbnailOptions(width: 100));
+        $documents->thumbnails('doc/with slash', new ThumbnailOptions(shortSide: 100));
 
         self::assertSame(
             '/v1/documents/doc%2Fwith%20slash/thumbnails',
@@ -167,7 +167,7 @@ final class ThumbnailsTest extends TestCase
         $this->expectException(PoliPageException::class);
         $this->expectExceptionMessage('missing or non-array "thumbnails" field');
 
-        $documents->thumbnails('doc_abc', new ThumbnailOptions(width: 100));
+        $documents->thumbnails('doc_abc', new ThumbnailOptions(shortSide: 100));
     }
 
     public function testThrowsInternalErrorOnMalformedThumbnailEntry(): void
@@ -181,6 +181,6 @@ final class ThumbnailsTest extends TestCase
         $this->expectException(PoliPageException::class);
         $this->expectExceptionMessage('Unexpected thumbnail wire shape');
 
-        $documents->thumbnails('doc_abc', new ThumbnailOptions(width: 100));
+        $documents->thumbnails('doc_abc', new ThumbnailOptions(shortSide: 100));
     }
 }

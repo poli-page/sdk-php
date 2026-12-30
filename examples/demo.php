@@ -161,7 +161,7 @@ step(6, TOTAL_STEPS, 'documents->thumbnails(id) — page thumbnails (Starter+ ti
 try {
     $thumbs = $client->documents->thumbnails(
         $doc->documentId,
-        new ThumbnailOptions(width: 420, format: 'png'),
+        new ThumbnailOptions(shortSide: 420, format: 'png'),
     );
     foreach ($thumbs as $thumb) {
         $thumbPath = OUT_DIR . '/thumbnail-' . $thumb->page . '.png';

@@ -52,7 +52,7 @@ final class InvalidResponseTest extends TestCase
         yield 'render.pdfStream' => [static fn (PoliPage $c): mixed => $c->render->pdfStream($input)];
         yield 'documents.get' => [static fn (PoliPage $c): mixed => $c->documents->get('doc_abc')];
         yield 'documents.thumbnails' => [
-            static fn (PoliPage $c): mixed => $c->documents->thumbnails('doc_abc', new ThumbnailOptions(width: 200)),
+            static fn (PoliPage $c): mixed => $c->documents->thumbnails('doc_abc', new ThumbnailOptions(shortSide: 200)),
         ];
     }
 
