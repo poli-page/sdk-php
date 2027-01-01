@@ -65,6 +65,8 @@ A render can succeed and still have done something silently. `diagnostics` on th
 | `missing-asset` | an asset is missing | `path` |
 | `dropped-font` | a font was dropped | `path` |
 
+The API also reports the kinds `missing-character`, `ignored-attribute` and `ignored-style`; `message` describes each.
+
 A kind the API adds later is returned as is, so keep a default branch when you switch on `kind`. `elementId` and `path` are `null` when not sent. `diagnostics` is an empty list when the render reported nothing, and `null` when the answer has no such field (`documents->get()`, or an older API).
 
 ## Example

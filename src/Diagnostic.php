@@ -8,9 +8,10 @@ namespace PoliPage;
  * Something a render did silently, listed in `DocumentDescriptor::$diagnostics`.
  * Spec §7.1.
  *
- * `kind` is `clipped`, `missing-asset` or `dropped-font` today, an open set
- * returned as the API sent it. `elementId` is sent for `clipped`, `path` for
- * `missing-asset` and `dropped-font`; each is `null` when not sent.
+ * `kind` is `clipped`, `missing-asset`, `dropped-font`, `missing-character`,
+ * `ignored-attribute` or `ignored-style` today, an open set returned as the API
+ * sent it. `elementId` is sent for `clipped`, `path` for `missing-asset` and
+ * `dropped-font`; each is `null` when not sent.
  */
 final readonly class Diagnostic
 {
