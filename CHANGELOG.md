@@ -46,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/check-contract-version.sh` also refuses a release that removes a
   public symbol of the last release without a major bump (a minor one before
   1.0.0). Without an argument it checks `Version::VERSION`.
-- CI pins the API contract v0.33.0-dev.2 (v0.19.0 before), in its format 6. Since the
+- CI pins the API contract v0.33.0-dev.3 (v0.19.0 before), in its format 6. Since the
   SDK's last release the contract adds `deleteAfter` and `storage` to the document
   descriptor and adds the routes `POST /v1/preview` and `GET /v1/me`; since format 3
   it lists only the routes the SDKs call. The SDK adds
